@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        pocketid: ['2.18.0', '2.19.2']
+        pocketid: ['2.18.0', '2.19.3']
     steps:
       - name: Check out
         env:

@@ -15,11 +15,11 @@ short path through this file for an agent session.
 3. Run the full acceptance suites on every supported server:
    `make test-acc-supported`. It runs `make test-acc-provider` (the provider and
    data-source suites on one fixture) on Pocket ID 2.14.0, 2.15.0, 2.16.0, 2.17.0,
-   2.18.0 and 2.19.2 in turn; the push run of `.forgejo/workflows/acceptance.yml`
+   2.18.0 and 2.19.3 in turn; the push run of `.forgejo/workflows/acceptance.yml`
    on `main-maintenance` runs the same, one job per version. This is the pre-tag
    gate for the full suites. The release workflow does not repeat it: its gate is
    `make test-acc-matrix`, every acceptance test family (`make test-acc`) on all
-   six versions, and CI runs the full suites only on 2.18.0 and 2.19.2. Record the
+   six versions, and CI runs the full suites only on 2.18.0 and 2.19.3. Record the
    pass counts per version and package.
 4. Run the native proofs from TESTING.md with Terraform **and** OpenTofu:
    (`.forgejo/workflows/release-proofs.yml` runs `lifecycle.py`, `upgrade.py` and

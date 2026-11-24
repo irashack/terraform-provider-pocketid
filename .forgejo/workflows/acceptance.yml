@@ -53,7 +53,7 @@ jobs:
             pr_target: test-acc
           - pocketid: '2.18.0'
             pr_target: test-acc-provider
-          - pocketid: '2.19.2'
+          - pocketid: '2.19.3'
             pr_target: test-acc-provider
     steps:
       - name: Check out
