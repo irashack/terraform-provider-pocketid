@@ -14,11 +14,13 @@ short path through this file for an agent session.
    installed, `make release-check`. Record exact tool versions and any failure.
 3. Run the full acceptance suites on every supported server:
    `make test-acc-supported`. It runs `make test-acc-provider` (the provider and
-   data-source suites on one fixture) on Pocket ID 2.14.0, 2.15.0, 2.16.0, 2.17.0
-   and 2.18.0 in turn. This is the local pre-tag gate for the full suites. The
-   release workflow does not repeat it: its gate is `make test-acc-matrix`, every
-   acceptance test family (`make test-acc`) on all five versions, and CI runs the full suites only on 2.17.0 and 2.18.0. Record the pass counts per
-   version and package.
+   data-source suites on one fixture) on Pocket ID 2.14.0, 2.15.0, 2.16.0, 2.17.0,
+   2.18.0 and 2.19.2 in turn; the push run of `.forgejo/workflows/acceptance.yml`
+   on `main-maintenance` runs the same, one job per version. This is the pre-tag
+   gate for the full suites. The release workflow does not repeat it: its gate is
+   `make test-acc-matrix`, every acceptance test family (`make test-acc`) on all
+   six versions, and CI runs the full suites only on 2.18.0 and 2.19.2. Record the
+   pass counts per version and package.
 4. Run the native proofs from TESTING.md with Terraform **and** OpenTofu:
    (`.forgejo/workflows/release-proofs.yml` runs `lifecycle.py`, `upgrade.py` and
    `application_config.py` this way on a Forgejo Actions runner, on the two newest
@@ -28,10 +30,12 @@ short path through this file for an agent session.
      in a mirror.
    - The upgrade proofs run from the **last released version's published archive**
      (checksums verified against that release's SHA256SUMS), never from a build of
-     its source alone: `tests/native/upgrade.py`, `tests/native/client_upgrade.py`,
-     `tests/native/upgrade_users_groups.py` (with the binary unpacked from the same
-     archive) and `tests/native/application_config.py` with that version as
-     `OLD_VERSION`. The new build must take over its state with an empty plan.
+     its source alone: `tests/native/upgrade.py` and
+     `tests/native/application_config.py` with that version as `OLD_VERSION`. The
+     new build must take over its state with an empty plan.
+     `tests/native/client_upgrade.py` and `tests/native/upgrade_users_groups.py`
+     prove the upgrade from 2.4.x and assert a 2.4.104 starting point: they do not
+     run from a 3.x release; say so in TESTING.md.
    - Run them on the newest supported version and on every other supported version the release's changes
      depend on. State in TESTING.md what ran and what did not. Same-address
      releases need upgrade/refresh/empty-plan proof without state-provider
@@ -79,9 +83,36 @@ stable tag on that branch. It validates the tagged source, runs `make check`,
 digest from the run summary and the validation results to its notes before
 explicitly publishing. Existing released tags must never be moved or rebuilt in
 place. Routine CI runs on branch/PR changes. Automatic development releases,
-scheduled sweeps, cleanup and contributor-edit jobs are not enabled in this
-project. The provider is registered on the Terraform and OpenTofu registries as
+cleanup and contributor-edit jobs are not enabled in this project; the only
+automatic releases are the security patches below. The provider is registered on the Terraform and OpenTofu registries as
 `irashack/pocketid`; each ingests a published release on its own (step 10).
+
+## Automatic security releases
+
+`scripts/auto-release.py` releases security patches without a person: a newer Go
+toolchain or module that fixes a vulnerability in the latest release, nothing
+else. The maintainer runs it hourly from a clean checkout of the private remote's
+`main-maintenance`; each run takes at most one step and exits, and `--dry-run`
+shows the step it would take without writing anything. Once a week it scans the published linux_amd64
+binary with govulncheck. A finding with a fix becomes a pull request
+`auto/security-vX.Y.Z` that bumps the toolchain or modules and prepares the release
+commit as step 1 does (trailer `Auto-release: vX.Y.Z`); later runs merge it once
+its checks pass, require the acceptance push run and a release-proofs run on the
+merged commit (dispatching the latter), run `make vuln` again, tag it, and then do
+steps 8 to 10 with short-lived GitHub tokens (an hour each, this repository
+only, never stored). A finding with no fix goes to the issue "Unfixed
+vulnerabilities in the latest release".
+
+It refuses, rather than releases, anything that is not such a patch: since the
+last release tag only go.mod, go.sum, the changelog, README.md, INSTALL.md,
+TESTING.md, docs/, templates/index.md.tmpl and the bug template may change, and
+every commit must be the maintainer's and either an automatic release commit or
+docs-only. Any other change (provider code, scripts/, the Makefile, workflows)
+means a release by hand with this checklist. Every failure opens or comments on
+an issue titled "Automatic release: <step> failed", and runs stay blocked until it
+is closed. Left by hand after an automatic release: the TESTING.md evidence record
+and INSTALL.md's digest, as for 3.2.3, and telling whoever installs a pinned
+commit to pick it up.
 
 ## Release v3.1.4
 

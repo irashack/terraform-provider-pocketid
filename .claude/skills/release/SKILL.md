@@ -17,6 +17,11 @@ otherwise the version number is spent and the next one is used (3.2.0 was).
 The private remote is the source of truth. Commit on `main-maintenance` as the maintainer
 identity the history uses, never a desk or local address: everything there becomes public.
 
+Security patches (a newer toolchain or module, nothing else) release themselves:
+`scripts/auto-release.py` runs hourly from the maintainer's checkout (RELEASE_CHECKLIST.md,
+"Automatic security releases"). Before cutting one by hand, run it with `--dry-run` to see whether it is
+already under way, and close its "Automatic release: ... failed" issue once you have fixed what it names.
+
 ## 1. Prepare (a pull request on the private remote)
 
 - Merge every `changelog.d/*.md` into a new `CHANGELOG.md` section and delete the fragments.

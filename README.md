@@ -345,9 +345,12 @@ Terraform and OpenTofu proofs; [CONTRIBUTING.md](CONTRIBUTING.md) has the pinned
 tooling and what a change must keep true; [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
 is the release procedure. Pull requests target `main-maintenance`.
 [CI](https://github.com/irashack/terraform-provider-pocketid/actions/workflows/ci.yml)
-checks changes, and releases are manually requested drafts. Dependabot groups
-weekly dependency updates for review. Automatic development releases, scheduled
-sweeps and contributor-edit jobs are not enabled.
+checks changes, and releases are manually requested drafts, except security
+patches: a weekly govulncheck scan of the latest release turns a fixable finding
+into a patch release with only the toolchain or module bump, through the same
+gates ([RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), "Automatic security
+releases"). Dependabot groups weekly dependency updates for review. Automatic
+development releases and contributor-edit jobs are not enabled.
 
 Report reproducible bugs through [Issues](https://github.com/irashack/terraform-provider-pocketid/issues).
 Use [private security reporting](SECURITY.md) for vulnerabilities. This is a
