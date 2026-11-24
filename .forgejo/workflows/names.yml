@@ -1,4 +1,4 @@
-# Fails a push or pull request that would publish a name private to the
+# Fails a pull request or a push to main-maintenance that would publish a name private to the
 # infrastructure this repository is developed on: in any file of the commit's
 # tree, or in the message, author or committer of a commit it adds.
 #
@@ -12,7 +12,11 @@
 name: Names
 
 on:
+  # Pull requests, and main-maintenance once merged: a branch push would queue a
+  # second run of the same commit on the shared runner.
   push:
+    branches:
+      - main-maintenance
   pull_request:
   workflow_dispatch:
 
