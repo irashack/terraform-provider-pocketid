@@ -47,7 +47,10 @@ already under way, and close its "Automatic release: ... failed" issue once you 
 - `release-proofs.yml`, started by hand with `version` (to release) and `old_version` (last
   published): lifecycle, upgrade and application-configuration proofs with Terraform and OpenTofu.
   A manual run posts no commit status; find it by commit and read its log.
-- Both must be green on the exact commit you tag. A failure there prints only a summary:
+- `names.yml` (every push and pull request): no name private to the infrastructure in the tree
+  or in the commits the push adds. Its list is an organization variable on the private remote,
+  never in this repository; read a failure's log there and do not quote it anywhere public.
+- All three must be green on the exact commit you tag. A failure there prints only a summary:
   reproduce it with `scripts/local-pocketid.py` (full output, no container) before changing anything.
 
 ## 3. Tag and publish

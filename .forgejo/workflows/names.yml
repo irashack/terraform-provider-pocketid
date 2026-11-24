@@ -1,0 +1,83 @@
+# Fails a push or pull request that would publish a name private to the
+# infrastructure this repository is developed on: in any file of the commit's
+# tree, or in the message, author or committer of a commit it adds.
+#
+# The names are not in this repository, which is published. They are the
+# owning organization's Forgejo Actions variable INTERNAL_NAMES: one extended
+# regular expression per line, matched case-insensitively. A run that does not
+# get the variable fails rather than passing unchecked. The step prints what
+# matched, so read the log on Forgejo and do not copy it anywhere public.
+#
+# Nothing here is a JavaScript action, and no secret is used.
+name: Names
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  names:
+    runs-on: docker
+    timeout-minutes: 10
+    steps:
+      - name: Scan for internal names
+        env:
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_TOKEN: ${{ github.token }}
+          NAMES: ${{ vars.INTERNAL_NAMES }}
+        run: |
+          set -euo pipefail
+          patterns=$(mktemp)
+          printf '%s\n' "$NAMES" | tr -d '\r' | sed '/^[[:space:]]*$/d' > "$patterns"
+          if [ ! -s "$patterns" ]; then
+            echo "The INTERNAL_NAMES variable is empty or not visible to this run; refusing to pass unchecked." >&2
+            exit 1
+          fi
+          echo "$(wc -l < "$patterns") patterns"
+
+          git init -q .
+          git remote add origin "$SERVER/$REPO.git"
+          # The per-run token goes through the environment, never argv, and is
+          # not written to the repository's config.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader
+          export "GIT_CONFIG_VALUE_0=Authorization: token ${RUN_TOKEN}"
+          head=${HEAD_SHA:-$SHA}
+          git fetch -q origin "$head" "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/default"
+          git checkout -q --detach "$head"
+
+          # The commits this event adds: a pull request's own, a push's new
+          # ones, or for a new branch those not on the default branch.
+          if [ -n "${BASE_SHA:-}" ]; then
+            git fetch -q origin "${BASE_SHA:-}" || true
+            base=$BASE_SHA
+          elif [ -n "${BEFORE:-}" ] && [ -z "${BEFORE//0/}" ]; then
+            base=origin/default
+          elif [ -n "${BEFORE:-}" ]; then
+            git fetch -q origin "${BEFORE:-}" || true
+            base=$BEFORE
+          else
+            base=origin/default
+          fi
+          git cat-file -e "$base^{commit}" 2>/dev/null || base=origin/default
+          echo "tree of $head; commits $(git rev-parse --short "$base")..$(git rev-parse --short "$head")"
+
+          found=0
+          if git grep -n -I -i -E -f "$patterns" "$head" -- .; then
+            found=1
+          fi
+          if git log --format='commit %H%nAuthor: %an <%ae>%nCommitter: %cn <%ce>%n%B' "$base..$head" \
+              | grep -n -i -E -f "$patterns"; then
+            found=1
+          fi
+          if [ "$found" = 1 ]; then
+            echo "Internal names found above; remove them before this reaches the public repository." >&2
+            exit 1
+          fi
+          echo "no internal names"
