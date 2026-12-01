@@ -59,7 +59,8 @@ runtime's fatal error, the exit status and the stack's source locations. For loc
 diagnosis only, `POCKETID_FIXTURE_FAILURE_LOG` can name a new private file outside
 source; never publish that file. Logs/state are not release assets.
 `make test-scripts` (part of `make check`) runs the fixture scripts' own unit tests
-without a container.
+without a container; `.forgejo/workflows/scripts.yml` runs them on the private
+remote's pull requests that touch `scripts/`.
 
 `scripts/local-pocketid.py VERSION -- COMMAND` is the same fixture without a
 container, for local diagnosis: Pocket ID's release binary for the platform
