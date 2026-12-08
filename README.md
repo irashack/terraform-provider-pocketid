@@ -356,6 +356,19 @@ Report reproducible bugs through [Issues](https://github.com/irashack/terraform-
 Use [private security reporting](SECURITY.md) for vulnerabilities. This is a
 volunteer project with no response-time guarantee.
 
+## How it's made
+
+This provider is written by AI coding agents (Anthropic's Claude, through
+Claude Code) under its maintainer's direction. The maintainer decides what the
+provider supports, which breaking changes it takes and when it releases; the
+agents write the code, the tests and these docs, and review each other's
+changes, and the maintainer does not review the code line by line. Nothing
+merges until CI passes (`make check`, `make actionlint` and `make vuln`, and
+the acceptance suites against disposable Pocket ID instances on every
+supported version), and every release goes through the gates in
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Upstream's history and the
+contributions listed under [Attribution](#attribution) are their authors' work.
+
 ## Attribution
 
 This provider is a derivative work of
