@@ -72,6 +72,9 @@ CONFIG = Path(os.environ.get("POCKETID_AUTO_RELEASE_CONFIG")
 FORGEJO_REPO = FORGEJO_API = MINT = None
 # Seconds a minted token is used before the next call mints another.
 TOKEN_AGE = 120
+# Longest wait, in seconds, before each new attempt after GitHub's rate limit; a
+# limit that resets later than that ends the run as a wait, not a failure.
+RATE_LIMIT_BACKOFF = (30, 120, 300)
 GOVULNCHECK = "golang.org/x/vuln/cmd/govulncheck"
 MAINTAINER = ["-c", "user.name=irashack", "-c", "user.email=7109916+irashack@users.noreply.github.com"]
 COAUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -309,6 +312,7 @@ class World:
         self.token = None
         self.minted = None
         self.root = ROOT
+        self.sleep = time.sleep
 
     # -- processes
     def run(self, args, cwd=None, env=None, check=True, input=None):
@@ -373,21 +377,32 @@ class World:
 
     def github(self, method, path, body=None, auth=True, retried=False):
         headers = {"Accept": "application/vnd.github+json", "User-Agent": "pocketid-auto-release"}
-        if auth:
-            headers["Authorization"] = "Bearer " + self.mint(fresh=retried)
         data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request("https://api.github.com/" + path, data=data, method=method, headers=headers)
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                payload = r.read()
-                return json.loads(payload) if payload else None
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return None
-            if e.code == 401 and auth and not retried:
-                # Revoked under us; GitHub did nothing, so a retry is safe.
-                return self.github(method, path, body, auth, retried=True)
-            raise RuntimeError("GitHub %s %s: %d %s" % (method, path, e.code, e.read()[:300]))
+        for attempt in range(len(RATE_LIMIT_BACKOFF) + 1):
+            if auth:
+                headers["Authorization"] = "Bearer " + self.mint(fresh=retried)
+            req = urllib.request.Request("https://api.github.com/" + path, data=data, method=method, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    payload = r.read()
+                    return json.loads(payload) if payload else None
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    return None
+                text = e.read()[:300]
+                if e.code == 401 and auth and not retried:
+                    # Revoked under us; GitHub did nothing, so a retry is safe.
+                    return self.github(method, path, body, auth, retried=True)
+                wait = rate_limit_wait(e.code, e.headers, text)
+                if wait is None:
+                    raise RuntimeError("GitHub %s %s: %d %s" % (method, path, e.code, text))
+                # A rate limit refused the call before GitHub did anything, so waiting and
+                # asking again is safe; past the backoff it waits for the next hourly run
+                # instead of filing an issue that blocks every run after it.
+                if attempt == len(RATE_LIMIT_BACKOFF) or wait > RATE_LIMIT_BACKOFF[attempt]:
+                    raise Wait("GitHub rate limit on %s %s (%d); the next run asks again" % (method, path, e.code))
+                print("GitHub rate limit on %s %s; asking again in %d s" % (method, path, wait))
+                self.sleep(wait)
 
     def gh_env(self):
         # Fresh for each command: a command may run for minutes.
@@ -397,6 +412,24 @@ class World:
 
 
 # --------------------------------------------------------------------- state
+
+def rate_limit_wait(code, headers, text):
+    """Seconds to wait when an HTTP error is GitHub's rate limit, or None when it is not.
+
+    GitHub answers a spent limit with 429, or 403 with x-ratelimit-remaining 0, and a
+    secondary limit with 403 or 429 naming it; retry-after or x-ratelimit-reset says when."""
+    if code not in (403, 429):
+        return None
+    headers = headers or {}
+    remaining = headers.get("x-ratelimit-remaining")
+    if code == 403 and remaining != "0" and b"rate limit" not in (text or b"").lower():
+        return None
+    if headers.get("retry-after", "").isdigit():
+        return max(1, int(headers["retry-after"]))
+    if headers.get("x-ratelimit-reset", "").isdigit():
+        return max(1, int(headers["x-ratelimit-reset"]) - int(time.time()) + 1)
+    return 60
+
 
 def load_state():
     try:
@@ -429,9 +462,10 @@ def blocked(world, state):
 
 # --------------------------------------------------------------------- steps
 
-def published_releases(world, auth=False):
-    """Releases by tag. Without a token GitHub lists only published ones, which is
-    all the hourly look needs; the GitHub half asks again with one for drafts."""
+def published_releases(world, auth=True):
+    """Releases by tag, drafts included. Always with a token: unauthenticated calls
+    share 60 an hour per address with everything else behind it, and ran out on
+    2026-11-26 (issue 20)."""
     out, page = {}, 1
     while True:
         batch = world.github("GET", "repos/%s/releases?per_page=100&page=%d" % (GITHUB_REPO, page), auth=auth) or []
@@ -452,7 +486,7 @@ def github_half(world, tag, releases):
     version = tag[1:]
     commit = world.git("rev-parse", tag + "^{commit}")
     print("step 1: GitHub half of " + tag + " (" + commit[:12] + ")")
-    releases = published_releases(world, auth=True)
+    releases = published_releases(world)
     remote_tag = world.github("GET", "repos/%s/git/ref/tags/%s" % (GITHUB_REPO, tag))
     branch = world.github("GET", "repos/%s/branches/main-maintenance" % GITHUB_REPO)
     private_head = world.git("rev-parse", "private/main-maintenance")

@@ -258,6 +258,76 @@ class ExitStatus(unittest.TestCase):
 
 
 
+class GitHubCalls(unittest.TestCase):
+    """Every call carries a token; a rate limit waits and asks again, then ends the run as a wait."""
+
+    def world(self, responses):
+        world = auto.World(dry_run=False)
+        world.mint = mock.MagicMock(return_value="tok")
+        world.sleep = mock.MagicMock()
+        self.requests = []
+
+        def urlopen(req, timeout):
+            self.requests.append(req)
+            outcome = responses.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            response = mock.MagicMock()
+            response.__enter__.return_value.read.return_value = json.dumps(outcome).encode()
+            return response
+        self.patch = mock.patch.object(auto.urllib.request, "urlopen", side_effect=urlopen)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        return world
+
+    @staticmethod
+    def http(code, headers, body=b""):
+        import email.message, io
+        msg = email.message.Message()
+        for k, v in headers.items():
+            msg[k] = v
+        return auto.urllib.error.HTTPError("https://api.github.com/x", code, "err", msg, io.BytesIO(body))
+
+    def test_releases_are_read_with_a_token(self):
+        world = self.world([[{"tag_name": "v3.2.3", "draft": False, "prerelease": False}]])
+        self.assertEqual(list(auto.published_releases(world)), ["v3.2.3"])
+        self.assertEqual(self.requests[0].get_header("Authorization"), "Bearer tok")
+
+    def test_rate_limit_waits_and_asks_again(self):
+        limited = self.http(403, {"x-ratelimit-remaining": "0", "retry-after": "20"}, b'{"message":"API rate limit exceeded"}')
+        world = self.world([limited, {"ok": 1}])
+        with mock.patch("sys.stdout"):
+            self.assertEqual(world.github("GET", "repos/x"), {"ok": 1})
+        world.sleep.assert_called_once_with(20)
+
+    def test_a_long_rate_limit_is_a_wait_not_a_failure(self):
+        reset = str(int(auto.time.time()) + 3000)
+        limited = self.http(429, {"x-ratelimit-reset": reset})
+        world = self.world([limited])
+        with self.assertRaises(auto.Wait):
+            world.github("GET", "repos/x")
+        world.sleep.assert_not_called()
+
+    def test_rate_limit_that_persists_ends_as_a_wait(self):
+        limited = [self.http(429, {"retry-after": "5"}) for _ in range(len(auto.RATE_LIMIT_BACKOFF) + 1)]
+        world = self.world(limited)
+        with mock.patch("sys.stdout"), self.assertRaises(auto.Wait):
+            world.github("GET", "repos/x")
+        self.assertEqual(world.sleep.call_count, len(auto.RATE_LIMIT_BACKOFF))
+
+    def test_a_permission_403_is_still_a_failure(self):
+        world = self.world([self.http(403, {"x-ratelimit-remaining": "4999"}, b'{"message":"Resource not accessible by integration"}')])
+        with self.assertRaises(RuntimeError):
+            world.github("POST", "repos/x/dispatches", {})
+        world.sleep.assert_not_called()
+
+    def test_rate_limit_wait(self):
+        self.assertIsNone(auto.rate_limit_wait(500, {}, b""))
+        self.assertIsNone(auto.rate_limit_wait(403, {"x-ratelimit-remaining": "10"}, b"forbidden"))
+        self.assertEqual(auto.rate_limit_wait(403, {}, b"You have exceeded a secondary rate limit"), 60)
+        self.assertEqual(auto.rate_limit_wait(429, {"retry-after": "7"}, b""), 7)
+
+
 class ConfigTest(unittest.TestCase):
     def test_reads_the_three_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
