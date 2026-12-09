@@ -220,6 +220,43 @@ renamed binary of this provider. The test uses supported state replacement, chec
 encrypted state/backups and saved-plan encryption, preserves the ID and secret, and
 requires an empty subsequent plan. No development overrides are used.
 
+## Release 3.2.4 evidence — 2026-12-09
+
+A hand release (CHANGELOG.md, "3.2.4"): the go1.27.5 toolchain, whose standard
+library fixes security issues in `encoding/json`, `mime` and `net/http`, newer
+`golang.org/x/*`, grpc and protobuf modules, and Pocket ID 2.19.3 in place of
+2.19.2 in the tested range. No provider code, resource, attribute or default
+changed. It also resets the automatic release's allow-list baseline, since
+`scripts/auto-release.py` changed after 3.2.3. The tag is on `d64a09d`.
+Everything below ran on that commit.
+
+Checks: the pull request's CI and lint passed; `govulncheck` (`make vuln`'s
+pinned v1.7.0) found no vulnerabilities right before tagging, on the Forgejo
+runner with go1.27.5. `git archive` of the tagged commit lists 33 pages.
+`git ls-remote --tags` of Trozz/terraform-provider-pocketid lists no v3.2.4.
+
+Acceptance, on the Forgejo Actions runner (Docker fixture, Terraform 1.17.1):
+the push run's full suites on 2.14.0, 2.15.0, 2.16.0, 2.17.0, 2.18.0 and
+2.19.3 passed (#108). GitHub CI passed on the same commit (run 48359842924).
+
+Native (`.forgejo/workflows/release-proofs.yml`, run #111), with Terraform and
+OpenTofu, a 3.2.4-stamped build in a mirror: `lifecycle.py`, `upgrade.py` and
+`application_config.py` (from the published 3.2.3 archive, `OLD_VERSION`
+3.2.3, taken over with an empty plan) passed. Not run: native scripts on
+2.14.0 through 2.17.0.
+
+Release run 48369648641 passed every step, `make check`, `make vuln` and
+`make test-acc-matrix` on 2.14.0 through 2.19.3 included. The published
+`terraform-provider-pocketid_3.2.4_SHA256SUMS` has digest
+`c79f35b755f6098551cd9be16d5d63b6c507298d00075823cac03f03522436a3`;
+`scripts/release-verify.sh 3.2.4` verified its signature against
+`release-signing-key.asc` with gpg and all ten archives and the manifest
+against it, once published. `lifecycle.py` passed with OpenTofu 1.13.11 on
+2.19.3 using the downloaded linux_amd64 archive from a filesystem mirror,
+against Pocket ID's 2.19.3 release binary on loopback
+(`scripts/local-pocketid.py`). The release was published on 2026-12-09; the
+Terraform Registry listed 3.2.4 within minutes.
+
 ## Release 3.2.3 evidence — 2026-11-19
 
 The go1.27.4 toolchain in place of go1.27.3 (CHANGELOG.md, "3.2.3"), which fixes

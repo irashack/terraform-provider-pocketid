@@ -73,7 +73,7 @@ gpg --show-keys --with-fingerprint release-signing-key.asc
 gpg --import release-signing-key.asc
 gpg --verify "$sums.sig" "$sums"
 # Set this to the literal SHA256SUMS digest from the v3.2.4 release notes:
-expected_manifest_sha256=RECORDED_IN_THE_V3_2_4_RELEASE_NOTES
+expected_manifest_sha256=c79f35b755f6098551cd9be16d5d63b6c507298d00075823cac03f03522436a3
 printf '%s  %s\n' "$expected_manifest_sha256" "$sums" | shasum -a 256 -c -
 awk -v file="$archive" '$2 == file { print }' "$sums" | shasum -a 256 -c -
 mirror="$HOME/.local/share/pocketid-provider-mirror"
