@@ -9,7 +9,7 @@ terraform {
   required_providers {
     pocketid = {
       source  = "irashack/pocketid"
-      version = "3.2.3"
+      version = "3.2.4"
     }
   }
 }
@@ -40,14 +40,14 @@ terraform {
   required_providers {
     pocketid = {
       source  = "registry.terraform.io/irashack/pocketid"
-      version = "3.2.3"
+      version = "3.2.4"
     }
   }
 }
 ```
 
 Download the exact version's archive, SHA256SUMS and SHA256SUMS.sig from
-[release v3.2.3](https://github.com/irashack/terraform-provider-pocketid/releases/tag/v3.2.3).
+[release v3.2.4](https://github.com/irashack/terraform-provider-pocketid/releases/tag/v3.2.4).
 Verify the signature with the release key,
 [release-signing-key.asc](release-signing-key.asc) (RSA 4096, fingerprint
 `FE9D 704B 2C1E 6675 46F0 EBB1 E031 C4DE 04D8 19D6`, valid until October 2029),
@@ -58,7 +58,7 @@ are unsigned and have only the digest.
 For example, for `darwin_arm64` (use `linux_amd64` or `linux_arm64` as appropriate):
 
 ```sh
-version=3.2.3
+version=3.2.4
 platform=darwin_arm64
 archive=terraform-provider-pocketid_${version}_${platform}.zip
 sums=terraform-provider-pocketid_${version}_SHA256SUMS
@@ -72,8 +72,8 @@ curl --fail --location --output release-signing-key.asc \
 gpg --show-keys --with-fingerprint release-signing-key.asc
 gpg --import release-signing-key.asc
 gpg --verify "$sums.sig" "$sums"
-# Set this to the literal SHA256SUMS digest from the v3.2.3 release notes:
-expected_manifest_sha256=e7e9b882d26511e9e77d4c455234d9f4b2dbadac906333124d127a7388703cbc
+# Set this to the literal SHA256SUMS digest from the v3.2.4 release notes:
+expected_manifest_sha256=RECORDED_IN_THE_V3_2_4_RELEASE_NOTES
 printf '%s  %s\n' "$expected_manifest_sha256" "$sums" | shasum -a 256 -c -
 awk -v file="$archive" '$2 == file { print }' "$sums" | shasum -a 256 -c -
 mirror="$HOME/.local/share/pocketid-provider-mirror"
@@ -107,6 +107,17 @@ tofu providers lock -fs-mirror="$mirror" \
 ```
 
 Keep the exact version and checksum pins; do not silently select a newer tag.
+
+## Upgrade from 3.2.3 to 3.2.4
+
+3.2.4 is a security patch release (CHANGELOG.md, "3.2.4"); the provider code,
+resources, attributes and defaults are 3.2.3's, and Pocket ID 2.19.3 takes
+2.19.2's place in the tested servers (2.14.0 through 2.19.3). State
+written by 3.2.3 loads as it is, with no change to the source address: switch
+the provider to `3.2.4` (verify and add the v3.2.4 archive to a filesystem
+mirror first), run `tofu init -upgrade` (or `terraform init -upgrade`), commit
+the lockfile and require an empty refreshed plan. From an older release, follow
+the next section with `3.2.4` in its place.
 
 ## Upgrade from 3.2.2 to 3.2.3
 

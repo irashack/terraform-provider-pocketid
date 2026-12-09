@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.2.4 — 2026-12-09
+
+A security patch release: no resource, attribute or default changed;
+state written by 3.2.3 loads as it is (INSTALL.md, "Upgrade from 3.2.3 to 3.2.4").
+
+- Built with Go 1.27.5 (`go.mod` toolchain go1.27.5), whose standard library
+  fixes security issues in `encoding/json`, `encoding/json/v2`, `mime`,
+  `mime/multipart` and `net/http`. The provider decodes Pocket ID's JSON answers
+  with `encoding/json`.
+- Built with newer `golang.org/x/net` (0.64.0), `golang.org/x/crypto` (0.60.0),
+  `golang.org/x/sys`, `golang.org/x/text`, `google.golang.org/grpc` (1.85.0) and
+  `google.golang.org/protobuf`.
+- Pocket ID 2.19.3 is supported and tested; it takes 2.19.2's place in the
+  acceptance matrix (the tested range is now 2.14.0 through 2.19.3). 2.19.3
+  requires a JSON body to approve a device authorization and updates
+  dependencies; the provider does not approve device authorizations and needs
+  no configuration change.
+
 ## 3.2.3 — 2026-11-19
 
 A security patch release: only the Go toolchain changed. No resource, attribute
