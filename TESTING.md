@@ -192,6 +192,12 @@ and the OpenTofu saved plan, for both). An unrelated update applied with
 build must support write-only attributes, and the tool must be Terraform or OpenTofu
 1.11 or later; a build without them fails at this step.
 
+On Pocket ID 3, which never returns a password (a read shows a set one as
+`XXXXXXXXXX`), the script compares the server with that redacted view. It
+cannot show that the server got the write-only value, only that state and plan
+never hold it. Its SMTP configuration there sets `smtp_enabled` instead of the
+removed `email_login_notification_mode`.
+
 The two paths differ in who writes the first state:
 
 - Without `OLD_VERSION`, `TARGET_VERSION` itself imports the configuration and

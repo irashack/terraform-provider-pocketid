@@ -32,6 +32,10 @@ import urllib.request
 # a password only when it is configured.
 old_tracks_ldap = len(sys.argv) == 5 and sys.argv[4].startswith("2.")
 from_2_19 = tuple(int(part) for part in os.environ["POCKETID_TEST_VERSION"].split(".")) >= (2, 19, 0)
+# Pocket ID 3 never returns a password: a read shows a set one as REDACTED.
+from_3 = tuple(int(part) for part in os.environ["POCKETID_TEST_VERSION"].split(".")) >= (3, 0, 0)
+REDACTED = "XXXXXXXXXX"
+PASSWORDS = ("smtpPassword", "ldapBindPassword")
 
 tool, mirror, target_version = sys.argv[1:4]
 provider_version = sys.argv[4] if len(sys.argv) == 5 else target_version
@@ -57,6 +61,13 @@ def api(method, config=None):
         return error.code, None
 
 
+def seen(config):
+    """config as a read of the server shows it."""
+    if not from_3:
+        return config
+    return {key: (REDACTED if key in PASSWORDS and value else value) for key, value in config.items()}
+
+
 code, original = api("GET")
 assert code == 200
 new_fields = {
@@ -73,11 +84,14 @@ assert api("PUT", legacy)[0] == 400, "old payload unexpectedly accepted"
 assert api("GET")[1] == original, "rejected request changed configuration"
 original.update(new_fields)
 # Seed nondefault unrelated settings through the disposable server's native API.
+seeded = {"smtpPassword": secrets.token_urlsafe(24), "ldapBindPassword": secrets.token_urlsafe(24)}
 original.update(appName="SMTP fixture", sessionDuration="47", allowUserSignups="withToken",
-                signupDefaultCustomClaims='[{"key":"fixture","value":"retained"}]',
-                smtpPassword=secrets.token_urlsafe(24), ldapBindPassword=secrets.token_urlsafe(24))
+                signupDefaultCustomClaims='[{"key":"fixture","value":"retained"}]', **seeded)
 assert api("PUT", original)[0] == 200, "fixture seed rejected"
 original = api("GET")[1]
+if from_3:
+    assert all(original[key] == REDACTED for key in PASSWORDS), "Pocket ID 3 returned a password"
+    original.update(seeded)
 
 with tempfile.TemporaryDirectory(prefix="pocketid-smtp-native-") as tmp:
     root = Path(tmp)
@@ -137,7 +151,7 @@ data "pocketid_application_config" "test" {
     def verify(expected, secrets):
         """secrets maps smtp_password and ldap_bind_password to the value the
         resource must hold in state: None when it is not tracked."""
-        assert api("GET")[1] == expected, "unrelated server setting changed"
+        assert api("GET")[1] == seen(expected), "unrelated server setting changed"
         state = json.loads(run("show", "-json"))
         rows = state["values"]["root_module"]["resources"]
         assert len(rows) == 2
@@ -170,7 +184,11 @@ data "pocketid_application_config" "test" {
             "smtp_skip_cert_verify": "false", "smtp_from": "fixture@example.invalid",
             "smtp_user": "fixture@example.invalid", "smtp_password": secrets.token_urlsafe(24),
             "allow_own_account_edit": "false"}
-    if from_2_19:
+    if from_3:
+        # Pocket ID 3 removed the notification setting (each user chooses)
+        # and sends e-mail only with SMTP enabled.
+        smtp["smtp_enabled"] = "true"
+    elif from_2_19:
         smtp["email_login_notification_mode"] = "browserRecognition"
     else:
         smtp["email_login_notification_enabled"] = "true"
@@ -178,7 +196,7 @@ data "pocketid_application_config" "test" {
             "smtp_skip_cert_verify": "smtpSkipCertVerify", "smtp_from": "smtpFrom", "smtp_user": "smtpUser",
             "smtp_password": "smtpPassword", "allow_own_account_edit": "allowOwnAccountEdit",
             "email_login_notification_enabled": "emailLoginNotificationEnabled",
-            "email_login_notification_mode": "emailLoginNotificationMode"}
+            "email_login_notification_mode": "emailLoginNotificationMode", "smtp_enabled": "smtpEnabled"}
     expected = dict(original)
     expected.update({keys[attr]: value for attr, value in smtp.items()})
     config({})
@@ -274,7 +292,7 @@ data "pocketid_application_config" "test" {
         run("show", "-json", "fixture.tfplan")
     verify(expected, {"smtp_password": None, "ldap_bind_password": None, "absent": hidden + (original["ldapBindPassword"],)})
     run("destroy", "-auto-approve", "-input=false")
-    assert api("GET")[1] == expected, "destroy changed live singleton"
+    assert api("GET")[1] == seen(expected), "destroy changed live singleton"
     print("PASS native " + tool + " Pocket ID " + version + ": old-payload validation/import/SMTP preservation/data-source/refresh/empty-plan/" +
-          "write-only password (kept on the server, out of state, kept by an unrefreshed update)/removal" +
+          "write-only password (" + ("" if from_3 else "kept on the server, ") + "out of state, kept by an unrefreshed update)/removal" +
           ("/encrypted-state-backups-plan" if tool == "tofu" else "") + ("/upgrade from " + sys.argv[4] + " with an empty plan" if upgrading else ""))
