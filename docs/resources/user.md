@@ -60,7 +60,7 @@ resource "pocketid_user" "with_claims" {
 - `id` (String) The ID of the user, a lowercase UUID. Pocket ID generates it unless it is set here, which needs Pocket ID 2.12.0 or later. It cannot change once the user exists: a different value is a plan-time error, never a replacement, because replacing a user would delete their passkeys. If a create with a chosen id ends without a definite answer, the ID is kept in state as an unresolved creation, because the user under that ID may be someone else's: the provider then refuses to change, delete or replace it until it is imported (after `terraform state rm`) or removed from state; `unresolved_creation` shows that condition.
 - `is_admin` (Boolean) Whether the user has administrator privileges. Defaults to false.
 - `last_name` (String) The last name of the user, at most 50 characters. Omitted means none (an empty name in Pocket ID). Provider 2.4.x recorded "" in state for an omitted name: such a user plans one in-place update to null after upgrading (also with -refresh=false), which leaves the name empty in Pocket ID, because that "" cannot be told apart from a configured "". One that 2.4.x created this way is tainted in state (its create failed) and is replaced once unless it is untainted first.
-- `locale` (String) The locale preference for the user (e.g., 'en', 'fr').
+- `locale` (String) The locale preference for the user (e.g., 'en', 'fr'). When not configured, the provider keeps the locale Pocket ID holds: Pocket ID 3 can set one on a user that had none ("en" was seen after an upgrade from 2.x), and removing the attribute from the configuration leaves the user's locale as it is.
 
 ### Read-Only
 

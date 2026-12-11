@@ -5,7 +5,7 @@ groups, APIs and instance settings as code. This is an independent provider. It
 began in September 2026 as a maintenance fork of
 [Trozz/terraform-provider-pocketid](https://github.com/Trozz/terraform-provider-pocketid)
 by Michael Leer and has been its own project since 2026-10-02, with its own version
-numbers and no tracking of upstream (see [Attribution](#attribution)). Release **4.0.0** supports Pocket ID **3.0.0**; for
+numbers and no tracking of upstream (see [Attribution](#attribution)). Release **4.0.1** supports Pocket ID **3.0.0**; for
 Pocket ID 2.14.0 through 2.19.3, use provider 3.2.4
 (3.0.1 was its first release as an independent project). It is listed on the
 [Terraform Registry](https://registry.terraform.io/providers/irashack/pocketid)
@@ -33,7 +33,7 @@ terraform {
   required_providers {
     pocketid = {
       source  = "irashack/pocketid"
-      version = "4.0.0"
+      version = "4.0.1"
     }
   }
 }

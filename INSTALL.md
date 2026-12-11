@@ -9,7 +9,7 @@ terraform {
   required_providers {
     pocketid = {
       source  = "irashack/pocketid"
-      version = "4.0.0"
+      version = "4.0.1"
     }
   }
 }
@@ -40,14 +40,14 @@ terraform {
   required_providers {
     pocketid = {
       source  = "registry.terraform.io/irashack/pocketid"
-      version = "4.0.0"
+      version = "4.0.1"
     }
   }
 }
 ```
 
 Download the exact version's archive, SHA256SUMS and SHA256SUMS.sig from
-[release v4.0.0](https://github.com/irashack/terraform-provider-pocketid/releases/tag/v4.0.0).
+[release v4.0.1](https://github.com/irashack/terraform-provider-pocketid/releases/tag/v4.0.1).
 Verify the signature with the release key,
 [release-signing-key.asc](release-signing-key.asc) (RSA 4096, fingerprint
 `FE9D 704B 2C1E 6675 46F0 EBB1 E031 C4DE 04D8 19D6`, valid until October 2029),
@@ -58,7 +58,7 @@ are unsigned and have only the digest.
 For example, for `darwin_arm64` (use `linux_amd64` or `linux_arm64` as appropriate):
 
 ```sh
-version=4.0.0
+version=4.0.1
 platform=darwin_arm64
 archive=terraform-provider-pocketid_${version}_${platform}.zip
 sums=terraform-provider-pocketid_${version}_SHA256SUMS
@@ -72,8 +72,8 @@ curl --fail --location --output release-signing-key.asc \
 gpg --show-keys --with-fingerprint release-signing-key.asc
 gpg --import release-signing-key.asc
 gpg --verify "$sums.sig" "$sums"
-# Set this to the literal SHA256SUMS digest from the v4.0.0 release notes:
-expected_manifest_sha256=RECORDED_IN_V4_0_0_RELEASE_NOTES
+# Set this to the literal SHA256SUMS digest from the v4.0.1 release notes:
+expected_manifest_sha256=RECORDED_IN_V4_0_1_RELEASE_NOTES
 printf '%s  %s\n' "$expected_manifest_sha256" "$sums" | shasum -a 256 -c -
 awk -v file="$archive" '$2 == file { print }' "$sums" | shasum -a 256 -c -
 mirror="$HOME/.local/share/pocketid-provider-mirror"
@@ -108,10 +108,22 @@ tofu providers lock -fs-mirror="$mirror" \
 
 Keep the exact version and checksum pins; do not silently select a newer tag.
 
-## Upgrade from 3.2.x to 4.0.0 (Pocket ID 3)
+## Upgrade from 4.0.0 to 4.0.1
 
-4.0.0 works only with Pocket ID 3, and 3.2.x only with Pocket ID 2, so the server
-and the provider change together (CHANGELOG.md, "4.0.0"):
+4.0.1 fixes one plan after the server upgrade (CHANGELOG.md, "4.0.1"): Pocket ID 3
+can set a locale on a user that had none (`"en"` was seen after an upgrade from
+2.x), and 4.0.0 planned to clear it on every such `pocketid_user` that does not
+set `locale`. 4.0.1 keeps a locale the
+configuration does not set. State written by 4.0.0 loads as it is: switch the
+provider to `4.0.1` (verify and add the v4.0.1 archive to a filesystem mirror
+first), run `tofu init -upgrade` (or `terraform init -upgrade`), commit the
+lockfile and require an empty refreshed plan. A `locale` added only to quiet
+that plan may stay or go; removing it leaves the user's locale as it is.
+
+## Upgrade from 3.2.x to 4.0.1 (Pocket ID 3)
+
+4.0.x works only with Pocket ID 3, and 3.2.x only with Pocket ID 2, so the server
+and the provider change together (CHANGELOG.md, "4.0.0"); go straight to 4.0.1:
 
 1. Before the upgrade, remove from `pocketid_application_config` the settings
    Pocket ID 3 removed: `accent_color`, `disable_animations`,
@@ -125,7 +137,7 @@ and the provider change together (CHANGELOG.md, "4.0.0"):
 2. Upgrade Pocket ID to 3.0.0. On its first start it upgrades the database
    (it downloads Pocket ID's upgrade tool, or uses the file you put next to it),
    and the API key the provider uses keeps every scope.
-3. Switch the provider to `4.0.0` (verify and add the v4.0.0 archive to a
+3. Switch the provider to `4.0.1` (verify and add the v4.0.1 archive to a
    filesystem mirror first), run `tofu init -upgrade` (or
    `terraform init -upgrade`), commit the lockfile and the configuration from
    step 1, and require an empty refreshed plan. State written by 3.2.x loads as

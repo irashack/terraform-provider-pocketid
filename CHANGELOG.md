@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.1 — 2026-12-11
+
+- `locale` on `pocketid_user` keeps the locale Pocket ID holds when the
+  configuration does not set it. Pocket ID 3 can set a locale on a user that had
+  none (`"en"` was seen after an upgrade from 2.x), and 4.0.0 then planned to
+  clear it on every such user that does not set `locale`. Removing `locale` from a configuration now leaves
+  the user's locale as it is instead of clearing it.
+
 ## 4.0.0 — 2026-12-11
 
 Pocket ID 3 support. Pocket ID 3 moved its administration API, so this release

@@ -144,8 +144,12 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Default:     booldefault.StaticBool(false),
 			},
 			"locale": schema.StringAttribute{
-				Description: "The locale preference for the user (e.g., 'en', 'fr').",
+				Description: "The locale preference for the user (e.g., 'en', 'fr'). When not configured, the provider keeps the locale Pocket ID holds: Pocket ID 3 can set one on a user that had none (\"en\" was seen after an upgrade from 2.x), and removing the attribute from the configuration leaves the user's locale as it is.",
 				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"disabled": schema.BoolAttribute{
 				Description: "Whether the user account is disabled. Defaults to false.",
@@ -260,7 +264,7 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 
 	// Handle locale if provided
-	if !plan.Locale.IsNull() {
+	if !plan.Locale.IsNull() && !plan.Locale.IsUnknown() {
 		locale := plan.Locale.ValueString()
 		createReq.Locale = &locale
 	}
@@ -330,6 +334,7 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 		if plan.DisplayName.IsUnknown() {
 			plan.DisplayName = types.StringValue(displayName)
 		}
+		settleUnknownLocale(&plan)
 	} else {
 		setUserFieldsFromAPI(&plan, userResp)
 	}
@@ -429,6 +434,15 @@ func (userIDUnchangeable) PlanModifyString(_ context.Context, req planmodifier.S
 		"This user's ID is "+req.StateValue.ValueString()+". Pocket ID cannot change a user's ID, and the provider does not replace a user to change it, "+
 			"because that would delete the user's passkeys. Set id to the current value or remove it from the configuration. "+
 			"To create a different user with this ID, add a new resource.")
+}
+
+// settleUnknownLocale records an unconfigured locale (unknown in a create's
+// plan) as null when no Pocket ID answer supplies it; the next read fills in
+// whatever locale the server holds.
+func settleUnknownLocale(model *userResourceModel) {
+	if model.Locale.IsUnknown() {
+		model.Locale = types.StringNull()
+	}
 }
 
 // setUserFieldsFromAPI copies the user's own fields from a Pocket ID response
@@ -571,7 +585,7 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 
 	// Handle locale if provided
-	if !plan.Locale.IsNull() {
+	if !plan.Locale.IsNull() && !plan.Locale.IsUnknown() {
 		locale := plan.Locale.ValueString()
 		updateReq.Locale = &locale
 	}
@@ -820,6 +834,7 @@ func (r *userResource) uncertainFixedIDCreate(ctx context.Context, plan *userRes
 	if plan.DisplayName.IsUnknown() {
 		plan.DisplayName = types.StringValue(displayName)
 	}
+	settleUnknownLocale(plan)
 	plan.UnresolvedCreation = types.BoolValue(true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	resp.Diagnostics.Append(resp.Private.SetKey(ctx, userUnresolvedCreationKey, userUnresolvedCreationValue)...)
@@ -916,6 +931,7 @@ func (r *userResource) failedCreate(ctx context.Context, plan *userResourceModel
 		},
 	}, step, cause)
 	if !outcome.gone {
+		settleUnknownLocale(plan)
 		resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	}
 	resp.Diagnostics.AddError(outcome.summary, outcome.detail)
