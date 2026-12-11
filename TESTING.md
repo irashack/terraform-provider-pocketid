@@ -233,6 +233,43 @@ renamed binary of this provider. The test uses supported state replacement, chec
 encrypted state/backups and saved-plan encryption, preserves the ID and secret, and
 requires an empty subsequent plan. No development overrides are used.
 
+## Release 4.0.0 evidence — 2026-12-11
+
+A hand release (CHANGELOG.md, "4.0.0"): Pocket ID 3 support, breaking for
+Pocket ID 2.x, which stays on 3.2.4. The tag is on `4be7b70`. Everything below
+ran on that commit.
+
+Checks: the pull request's CI passed, and golangci-lint v2.14.0 found no
+issues. `govulncheck` v1.7.0 with go1.27.5 found no vulnerabilities right
+before tagging. `go vet -tags=acc ./...` and `go mod tidy -diff` passed.
+`git archive` of the tagged commit lists 33 pages.
+
+Acceptance, on the Forgejo Actions runner (Docker fixture): the push run's
+full suites on Pocket ID 3.0.0 passed (#124). Locally against Pocket ID's
+3.0.0 release binary on loopback (`scripts/local-pocketid.py`, OpenTofu), 293
+tests passed. `TestAccResourceClientLogo_preset` needs the internet and passed
+in CI; `TestAccResourceScimSync` was skipped. GitHub CI passed on the same
+commit (run 48695190368).
+
+Native (`.forgejo/workflows/release-proofs.yml`, run #127, `OLD_VERSION`
+3.2.4), with Terraform and OpenTofu and a 4.0.0-stamped build in a mirror:
+`lifecycle.py` passed. `upgrade.py` and `application_config.py` were skipped
+by design, since 3.2.4 cannot reach Pocket ID 3. In their place, by hand:
+`tests/native/pocketid3_upgrade.py` converged 3.2.4 on Pocket ID 2.19.3,
+upgraded the same data directory to 3.0.0, and the 4.0.0 build then planned
+the 3.2.4 state empty and still read groups through `pocketid_users`.
+
+Release run 48702217199 passed every step, including `make check`,
+`make vuln` and `make test-acc-matrix`. The published
+`terraform-provider-pocketid_4.0.0_SHA256SUMS` has digest
+`5acb0f68a75a7934380b1886c6caad6e4f31bce333fb7cb6301a3bad3699ba41`. Its
+signature was verified against `release-signing-key.asc`. The release was
+published on 2026-12-11 at 04:00 UTC, and the Terraform Registry listed 4.0.0
+within minutes.
+
+After the release, a homelab upgrade showed that Pocket ID 3 can set a locale
+on a user that had none; 4.0.0 planned to clear it. 4.0.1 fixes that.
+
 ## Release 3.2.4 evidence — 2026-12-09
 
 A hand release (CHANGELOG.md, "3.2.4"): the go1.27.5 toolchain, whose standard
