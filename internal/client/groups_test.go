@@ -24,7 +24,7 @@ func TestClient_CreateUserGroup(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "POST", r.Method)
-		assert.Equal(t, "/api/user-groups", r.URL.Path)
+		assert.Equal(t, "/api/admin/user-groups", r.URL.Path)
 
 		var req client.UserGroupCreateRequest
 		err := json.NewDecoder(r.Body).Decode(&req)
@@ -61,7 +61,7 @@ func TestClient_GetUserGroup(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "GET", r.Method)
-		assert.Equal(t, "/api/user-groups/22222222-2222-4222-8222-222222222222", r.URL.Path)
+		assert.Equal(t, "/api/admin/user-groups/22222222-2222-4222-8222-222222222222", r.URL.Path)
 
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(expectedGroup); err != nil {
@@ -110,7 +110,7 @@ func TestClient_UpdateUserGroup(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "PUT", r.Method)
-		assert.Equal(t, "/api/user-groups/22222222-2222-4222-8222-222222222222", r.URL.Path)
+		assert.Equal(t, "/api/admin/user-groups/22222222-2222-4222-8222-222222222222", r.URL.Path)
 
 		var req client.UserGroupCreateRequest
 		err := json.NewDecoder(r.Body).Decode(&req)
@@ -135,7 +135,7 @@ func TestClient_UpdateUserGroup(t *testing.T) {
 func TestClient_DeleteUserGroup(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "DELETE", r.Method)
-		assert.Equal(t, "/api/user-groups/22222222-2222-4222-8222-222222222222", r.URL.Path)
+		assert.Equal(t, "/api/admin/user-groups/22222222-2222-4222-8222-222222222222", r.URL.Path)
 
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -196,7 +196,7 @@ func TestClient_ListUserGroups(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "GET", r.Method)
-		assert.Equal(t, "/api/user-groups", r.URL.Path)
+		assert.Equal(t, "/api/admin/user-groups", r.URL.Path)
 
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(expectedResponse); err != nil {

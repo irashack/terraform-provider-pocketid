@@ -28,7 +28,7 @@ type Passkey struct {
 }
 
 // ListUserPasskeys reads the passkeys of a user from
-// GET /api/users/{id}/webauthn-credentials, which exists from Pocket ID 2.14.0.
+// GET /api/admin/users/{id}/webauthn-credentials, which exists from Pocket ID 2.14.0.
 // A user without passkeys gives an empty list. A user that does not exist is an
 // error satisfying IsUserNotFound. The order is the server's, which sorts
 // nothing.
@@ -37,7 +37,7 @@ func (c *Client) ListUserPasskeys(ctx context.Context, userID string) ([]Passkey
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/users/"+id+"/webauthn-credentials", nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/users/"+id+"/webauthn-credentials", nil)
 	if err != nil {
 		return nil, err
 	}

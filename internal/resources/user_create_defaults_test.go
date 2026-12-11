@@ -67,7 +67,7 @@ func (s *usersGroupsDefaultsServer) start(t *testing.T) *client.Client {
 		defer s.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
-		case "POST /api/users":
+		case "POST /api/admin/users":
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&s.created))
 			s.groups = nil
 			if ids, ok := s.created["userGroupIds"].([]any); ok && len(ids) > 0 {
@@ -91,7 +91,7 @@ func (s *usersGroupsDefaultsServer) start(t *testing.T) *client.Client {
 			}
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(created)
-		case "PUT /api/users/" + defaultsUserID + "/user-groups":
+		case "PUT /api/admin/users/" + defaultsUserID + "/user-groups":
 			s.groupPuts++
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
@@ -102,17 +102,17 @@ func (s *usersGroupsDefaultsServer) start(t *testing.T) *client.Client {
 				}
 			}
 			_ = json.NewEncoder(w).Encode(s.user())
-		case "PUT /api/custom-claims/user/" + defaultsUserID:
+		case "PUT /api/admin/custom-claims/user/" + defaultsUserID:
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&s.claims))
 			_ = json.NewEncoder(w).Encode(s.claims)
-		case "GET /api/users/" + defaultsUserID:
+		case "GET /api/admin/users/" + defaultsUserID:
 			if s.deletes > 0 && !s.failDelete {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = w.Write([]byte(`{"error":"User not found","code":"not_found","details":{"resource":"User"}}`))
 				return
 			}
 			_ = json.NewEncoder(w).Encode(s.user())
-		case "DELETE /api/users/" + defaultsUserID:
+		case "DELETE /api/admin/users/" + defaultsUserID:
 			s.deletes++
 			if s.failDelete {
 				w.WriteHeader(http.StatusInternalServerError)

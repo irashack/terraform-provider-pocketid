@@ -242,7 +242,7 @@ func TestAccResourceUserProfilePicture_UserDeletedOutsideTerraform(t *testing.T)
 			{Config: ppAccConfig(userID, file), Check: ppAccCheckServed(userID, false, "")},
 			{
 				PreConfig: func() {
-					if status, err := testAccAPI("DELETE", "/api/users/"+userID, nil, nil); err != nil || status != 204 {
+					if status, err := testAccAPI("DELETE", "/api/admin/users/"+userID, nil, nil); err != nil || status != 204 {
 						t.Fatalf("deleting the user answered %d", status)
 					}
 				},

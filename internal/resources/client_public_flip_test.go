@@ -63,7 +63,7 @@ func TestClientUpdatePublicFlip(t *testing.T) {
 		planned.ClientSecret, planned.ClientSecretID = types.StringUnknown(), types.StringUnknown()
 		resp, after := runUpdate(t, r, prior, planned, configOf(planned))
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		assert.Equal(t, []string{"PUT /api/oidc/clients/c1", "POST /api/oidc/clients/c1/secrets"}, fake.mutations())
+		assert.Equal(t, []string{"PUT /api/admin/clients/c1", "POST /api/admin/clients/c1/secrets"}, fake.mutations())
 		assert.False(t, after.IsPublic.ValueBool())
 		assert.Equal(t, "gen1synthetic-generated-secret-value", after.ClientSecret.ValueString())
 		require.Len(t, fake.secrets, 1)
@@ -78,7 +78,7 @@ func TestClientUpdatePublicFlip(t *testing.T) {
 		planned.ClientSecret, planned.ClientSecretID = types.StringNull(), types.StringNull()
 		resp, after := runUpdate(t, r, prior, planned, configOf(planned))
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		assert.Equal(t, []string{"PUT /api/oidc/clients/c1", "DELETE /api/oidc/clients/c1/secrets/00000000-0000-4000-8000-000000000000"}, fake.mutations())
+		assert.Equal(t, []string{"PUT /api/admin/clients/c1", "DELETE /api/admin/clients/c1/secrets/00000000-0000-4000-8000-000000000000"}, fake.mutations())
 		assert.True(t, fake.client.IsPublic)
 		assert.Empty(t, fake.secrets)
 		assert.True(t, after.ClientSecret.IsNull())
@@ -86,7 +86,7 @@ func TestClientUpdatePublicFlip(t *testing.T) {
 	})
 	t.Run("confidential to public, revoke unconfirmed", func(t *testing.T) {
 		fake := managedFake(t, "2.17.0")
-		fake.fail["DELETE /api/oidc/clients/c1/secrets/00000000-0000-4000-8000-000000000000"] = 503
+		fake.fail["DELETE /api/admin/clients/c1/secrets/00000000-0000-4000-8000-000000000000"] = 503
 		h := newProtoHarness(t, fake.start())
 		prior := managedModel()
 		config := homelabConfig()
@@ -105,7 +105,7 @@ func TestClientUpdatePublicFlip(t *testing.T) {
 		next := h.plan(refreshed.model, config, refreshed.private)
 		require.Empty(t, next.errors)
 		assert.True(t, next.model.ClientSecret.IsNull(), "the next plan revokes the secret")
-		delete(fake.fail, "DELETE /api/oidc/clients/c1/secrets/00000000-0000-4000-8000-000000000000")
+		delete(fake.fail, "DELETE /api/admin/clients/c1/secrets/00000000-0000-4000-8000-000000000000")
 		done := h.apply(refreshed.model, config, next)
 		require.Empty(t, done.errors)
 		assert.Empty(t, fake.secrets)
@@ -116,7 +116,7 @@ func TestClientUpdatePublicFlip(t *testing.T) {
 	t.Run("public to confidential, generation refused", func(t *testing.T) {
 		fake := managedFake(t, "2.17.0")
 		fake.client.IsPublic, fake.secrets = true, nil
-		fake.fail["POST /api/oidc/clients/c1/secrets"] = 400
+		fake.fail["POST /api/admin/clients/c1/secrets"] = 400
 		r := &clientResource{client: fake.start()}
 		prior := managedModel()
 		prior.IsPublic = types.BoolValue(true)
@@ -160,13 +160,13 @@ func TestClientLegacyPublicClientKeepsItsSecret(t *testing.T) {
 	require.Empty(t, result.errors)
 	assert.Len(t, fake.secrets, 1, "the secret is not revoked")
 	assert.Equal(t, refreshed.model.ClientSecret, result.model.ClientSecret)
-	assert.NotContains(t, fake.mutations(), "DELETE /api/oidc/clients/c1/secrets/00000000-0000-4000-8000-000000000000")
+	assert.NotContains(t, fake.mutations(), "DELETE /api/admin/clients/c1/secrets/00000000-0000-4000-8000-000000000000")
 }
 
 // generate_secret true to false whose revocation fails stays due: state
 // already records generate_secret = false, and the next plan still revokes.
 func TestClientPendingRevocationAfterGenerateSecretOff(t *testing.T) {
-	const held = "DELETE /api/oidc/clients/c1/secrets/00000000-0000-4000-8000-000000000000"
+	const held = "DELETE /api/admin/clients/c1/secrets/00000000-0000-4000-8000-000000000000"
 	fake := managedFake(t, "2.17.0")
 	fake.fail[held] = 503
 	h := newProtoHarness(t, fake.start())
@@ -196,7 +196,7 @@ func TestClientPendingRevocationAfterGenerateSecretOff(t *testing.T) {
 func TestClientLostUpdateResponseKeepsGenerationDue(t *testing.T) {
 	fake := managedFake(t, "2.17.0")
 	fake.client.IsPublic, fake.secrets = true, nil
-	fake.lostResponse = map[string]bool{"PUT /api/oidc/clients/c1": true}
+	fake.lostResponse = map[string]bool{"PUT /api/admin/clients/c1": true}
 	h := newProtoHarness(t, fake.start())
 	prior := managedModel()
 	prior.IsPublic = types.BoolValue(true)
@@ -206,7 +206,7 @@ func TestClientLostUpdateResponseKeepsGenerationDue(t *testing.T) {
 	result := h.apply(&prior, config, h.plan(&prior, config, nil))
 	require.NotEmpty(t, result.errors)
 	assert.False(t, fake.client.IsPublic, "the server applied the update")
-	assert.Zero(t, fake.called("POST /api/oidc/clients/c1/secrets"))
+	assert.Zero(t, fake.called("POST /api/admin/clients/c1/secrets"))
 
 	fake.lostResponse = nil
 	refreshed := h.read(*result.model, result.private)
@@ -226,7 +226,7 @@ func TestClientLostUpdateResponseKeepsGenerationDue(t *testing.T) {
 // stays due after a lost response.
 func TestClientLostUpdateResponseKeepsRevocationDue(t *testing.T) {
 	fake := managedFake(t, "2.17.0")
-	fake.lostResponse = map[string]bool{"PUT /api/oidc/clients/c1": true}
+	fake.lostResponse = map[string]bool{"PUT /api/admin/clients/c1": true}
 	h := newProtoHarness(t, fake.start())
 	prior := managedModel()
 	config := homelabConfig()

@@ -30,7 +30,7 @@ func TestClient_CreateClient(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "POST", r.Method)
-		assert.Equal(t, "/api/oidc/clients", r.URL.Path)
+		assert.Equal(t, "/api/admin/clients", r.URL.Path)
 		assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
 		assert.Equal(t, "test-token", r.Header.Get("X-API-KEY"))
 
@@ -116,7 +116,7 @@ func TestClient_GetClient(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "GET", r.Method)
-		assert.Equal(t, "/api/oidc/clients/test-client-id", r.URL.Path)
+		assert.Equal(t, "/api/admin/clients/test-client-id", r.URL.Path)
 		assert.Equal(t, "test-token", r.Header.Get("X-API-KEY"))
 
 		w.Header().Set("Content-Type", "application/json")
@@ -149,7 +149,7 @@ func TestClient_UpdateClient(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "PUT", r.Method)
-		assert.Equal(t, "/api/oidc/clients/test-client-id", r.URL.Path)
+		assert.Equal(t, "/api/admin/clients/test-client-id", r.URL.Path)
 		assert.Equal(t, "test-token", r.Header.Get("X-API-KEY"))
 
 		var req client.OIDCClientCreateRequest
@@ -185,7 +185,7 @@ func TestClient_UpdateClient(t *testing.T) {
 func TestClient_DeleteClient(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "DELETE", r.Method)
-		assert.Equal(t, "/api/oidc/clients/test-client-id", r.URL.Path)
+		assert.Equal(t, "/api/admin/clients/test-client-id", r.URL.Path)
 		assert.Equal(t, "test-token", r.Header.Get("X-API-KEY"))
 
 		w.WriteHeader(http.StatusNoContent)
@@ -221,7 +221,7 @@ func TestClient_ListClients(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "GET", r.Method)
-		assert.Equal(t, "/api/oidc/clients", r.URL.Path)
+		assert.Equal(t, "/api/admin/clients", r.URL.Path)
 
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(expectedResponse); err != nil {
@@ -269,7 +269,7 @@ func TestClient_UpdateClientAllowedUserGroups(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				switch r.Method + " " + r.URL.Path {
-				case "PUT /api/oidc/clients/test-client-id/allowed-user-groups":
+				case "PUT /api/admin/clients/test-client-id/allowed-user-groups":
 					puts++
 					body, err := io.ReadAll(r.Body)
 					require.NoError(t, err)
@@ -278,7 +278,7 @@ func TestClient_UpdateClientAllowedUserGroups(t *testing.T) {
 					}
 					w.WriteHeader(tc.putStatus)
 					_, _ = fmt.Fprint(w, `{"id":"test-client-id","name":"n","isGroupRestricted":true}`)
-				case "GET /api/oidc/clients/test-client-id":
+				case "GET /api/admin/clients/test-client-id":
 					gets++
 					w.WriteHeader(tc.getStatus)
 					groups := ""

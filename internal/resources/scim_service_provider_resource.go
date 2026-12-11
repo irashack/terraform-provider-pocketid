@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -49,6 +50,8 @@ type scimServiceProviderResourceModel struct {
 	Token        types.String `tfsdk:"token"`
 	TokenWO      types.String `tfsdk:"token_wo"`
 	TokenWOVer   types.String `tfsdk:"token_wo_version"`
+	SkipCertVer  types.Bool   `tfsdk:"skip_cert_verify"`
+	Disabled     types.Bool   `tfsdk:"disabled"`
 	LastSyncedAt types.String `tfsdk:"last_synced_at"`
 	CreatedAt    types.String `tfsdk:"created_at"`
 }
@@ -66,11 +69,10 @@ func (r *scimServiceProviderResource) Schema(_ context.Context, _ resource.Schem
 		MarkdownDescription: "Manages the SCIM service provider configuration for an OIDC client in Pocket-ID. " +
 			"This enables Pocket-ID to provision users and groups to an external service via SCIM. " +
 			"Each OIDC client may have a single SCIM service provider configuration.\n\n" +
-			"Import with the OIDC client ID (`<client_id>`) for a configuration that uses `token`: the first refresh stores " +
-			"the bearer token Pocket-ID holds in the state, so that it can be compared with the configuration. For a " +
+			"Import with the OIDC client ID (`<client_id>`) for a configuration that uses `token`: Pocket ID never returns " +
+			"the token, so the first apply after the import sends the configured token again. For a " +
 			"configuration that uses `token_wo`, import with `<client_id>,token_wo_version=<version>` instead, using the " +
-			"same version as the configuration: the version is set before the first refresh, which then never stores the " +
-			"token.",
+			"same version as the configuration: the token Pocket ID holds is then kept until the version changes.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "The unique identifier of the SCIM service provider configuration.",
@@ -98,8 +100,9 @@ func (r *scimServiceProviderResource) Schema(_ context.Context, _ resource.Schem
 			},
 			"token": schema.StringAttribute{
 				Description: "The bearer token used to authenticate against the SCIM endpoint. This value is sensitive. " +
-					"The configuration is authoritative: leaving it out (or setting it to an empty string) configures no token, " +
-					"and a token that was set or cleared outside Terraform shows as a change on the next plan.",
+					"The configuration is authoritative: leaving it out (or setting it to an empty string) configures no token. " +
+					"Pocket ID never returns the token, only whether one is stored, so a token cleared outside Terraform shows " +
+					"as a change on the next plan, but one changed outside Terraform does not.",
 				Optional:  true,
 				Sensitive: true,
 				Validators: []validator.String{
@@ -109,8 +112,8 @@ func (r *scimServiceProviderResource) Schema(_ context.Context, _ resource.Schem
 			"token_wo": schema.StringAttribute{
 				Description: "Write-only variant of `token`: the bearer token used to authenticate against the SCIM endpoint, " +
 					"sent to Pocket ID but never stored in the plan or the state, so it can come from an ephemeral resource. " +
-					"It is sent when the resource is created and whenever `token_wo_version` changes; any other update keeps " +
-					"the token Pocket ID already holds. Because the state holds no token, a token that is changed or cleared " +
+					"It is sent when the resource is created, whenever `token_wo_version` changes, and when `endpoint` changes " +
+					"(Pocket ID asks for the token again then); any other update keeps the token Pocket ID already holds. Because the state holds no token, a token that is changed or cleared " +
 					"outside Terraform is not detected: change `token_wo_version` to send the token again. " +
 					"Conflicts with `token`. Requires Terraform or OpenTofu 1.11 or later.",
 				Optional:  true,
@@ -128,6 +131,22 @@ func (r *scimServiceProviderResource) Schema(_ context.Context, _ resource.Schem
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
 					stringvalidator.AlsoRequires(path.MatchRoot("token_wo")),
+				},
+			},
+			"skip_cert_verify": schema.BoolAttribute{
+				Description: "Whether Pocket ID skips verifying the SCIM endpoint's TLS certificate. Kept as the server holds it when not set.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"disabled": schema.BoolAttribute{
+				Description: "Whether synchronization to this SCIM service provider is paused. Kept as the server holds it when not set.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"last_synced_at": schema.StringAttribute{
@@ -178,21 +197,25 @@ func (r *scimServiceProviderResource) Create(ctx context.Context, req resource.C
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	token := plan.Token.ValueString()
+	var token *string
 	if tokenWO != nil {
-		token = *tokenWO
+		token = tokenWO
+	} else if value := plan.Token.ValueString(); value != "" {
+		token = &value
 	}
 
 	createReq := &client.ScimServiceProviderCreateRequest{
-		Endpoint:     plan.Endpoint.ValueString(),
-		Token:        token,
-		OidcClientID: plan.ClientID.ValueString(),
+		Endpoint:       plan.Endpoint.ValueString(),
+		Token:          token,
+		ClientID:       plan.ClientID.ValueString(),
+		SkipCertVerify: plan.SkipCertVer.ValueBool(),
+		Disabled:       plan.Disabled.ValueBool(),
 	}
 
 	// The endpoint is configured text and never goes to the log (it can
 	// carry the API key by mistake); the client ID was checked above.
 	tflog.Debug(ctx, "Creating SCIM service provider", map[string]any{
-		"client_id": createReq.OidcClientID,
+		"client_id": createReq.ClientID,
 	})
 
 	providerResp, err := r.client.CreateScimServiceProvider(ctx, createReq)
@@ -287,43 +310,34 @@ func (r *scimServiceProviderResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	// PUT replaces the token: Pocket ID stores an omitted token as "" and
-	// clears the one it held. With the write-only variant the plan carries no
-	// token, so an update that does not send the value again must send back
-	// the token the server holds, or it would erase it.
-	token := plan.Token.ValueString()
+	// Pocket ID 3 keeps the stored token when the update leaves it out and
+	// removes it when the update sends "". `token` is authoritative, so its
+	// value (none is "") is always sent; `token_wo` is sent only when its
+	// version or the endpoint changed, and left out otherwise so the stored
+	// token is kept.
 	providerID := state.ID.ValueString()
+	var token *string
 	if tokenWO != nil {
-		if plan.TokenWOVer.Equal(state.TokenWOVer) {
-			current, heldID, err := r.client.GetScimServiceProviderToken(ctx, plan.ClientID.ValueString(), providerID)
-			if err != nil {
-				detail := "The update would replace the bearer token Pocket ID holds, which Terraform does not know " +
-					"(token_wo is write-only), so it must read it first. Nothing was changed. "
-				if errors.Is(err, client.ErrUnexpectedAnswer) {
-					detail += "Pocket ID's answer to the read was not this SCIM service provider with its token, so it was not used."
-				} else {
-					detail += "The read failed: " + err.Error()
-				}
-				resp.Diagnostics.AddError("Error reading SCIM service provider before update", detail)
-				return
-			}
-			// The PUT addresses the provider whose token was read, in the
-			// server's spelling of its ID.
-			token, providerID = current, heldID
-		} else {
-			token = *tokenWO
+		// Pocket ID 3 also needs the token again when the endpoint changes.
+		if !plan.TokenWOVer.Equal(state.TokenWOVer) || !plan.Endpoint.Equal(state.Endpoint) {
+			token = tokenWO
 		}
+	} else {
+		value := plan.Token.ValueString()
+		token = &value
 	}
 
 	updateReq := &client.ScimServiceProviderCreateRequest{
-		Endpoint:     plan.Endpoint.ValueString(),
-		Token:        token,
-		OidcClientID: plan.ClientID.ValueString(),
+		Endpoint:       plan.Endpoint.ValueString(),
+		Token:          token,
+		ClientID:       plan.ClientID.ValueString(),
+		SkipCertVerify: plan.SkipCertVer.ValueBool(),
+		Disabled:       plan.Disabled.ValueBool(),
 	}
 
 	tflog.Debug(ctx, "Updating SCIM service provider", map[string]any{
 		"id":        providerID,
-		"client_id": updateReq.OidcClientID,
+		"client_id": updateReq.ClientID,
 	})
 
 	providerResp, err := r.client.UpdateScimServiceProvider(ctx, providerID, updateReq)
@@ -440,23 +454,25 @@ func (r *scimServiceProviderResource) configuredTokenWO(ctx context.Context, con
 }
 
 // scimTokenState returns what state records for the token, given what the
-// state held before and what the server returns. Pocket ID always returns the
-// token field (decrypted), and "" means no token is configured, which it
-// stores identically for an omitted token and an explicitly empty one.
+// state held before and whether the server holds one. Pocket ID 3 never
+// returns the token itself.
 //
-//   - A non-empty server token is recorded as is, so a token that was changed or
-//     set outside Terraform shows against the configuration.
-//   - An empty server token leaves a null or empty prior value alone, so an
+//   - A stored token keeps the prior value: Terraform's own, or null after an
+//     import, which the next apply fills from the configuration.
+//   - No stored token leaves a null or empty prior value alone, so an
 //     unconfigured token and an explicitly empty one both plan empty.
-//   - An empty server token over a non-empty prior value means the token was
+//   - No stored token over a non-empty prior value means the token was
 //     cleared outside Terraform: the empty value is recorded so the plan shows
-//     the change instead of keeping the obsolete credential.
-func scimTokenState(prior types.String, server string) types.String {
-	if server != "" {
-		return types.StringValue(server)
+//     the change.
+func scimTokenState(prior types.String, hasToken bool) types.String {
+	if hasToken || prior.IsNull() || prior.IsUnknown() {
+		if prior.IsUnknown() {
+			return types.StringNull()
+		}
+		return prior
 	}
-	if prior.IsNull() || prior.IsUnknown() {
-		return types.StringNull()
+	if prior.ValueString() == "" {
+		return prior
 	}
 	return types.StringValue("")
 }
@@ -466,14 +482,12 @@ func (r *scimServiceProviderResource) mapToState(model *scimServiceProviderResou
 	model.ID = types.StringValue(provider.ID)
 	model.Endpoint = types.StringValue(provider.Endpoint)
 
-	if provider.OidcClient != nil && provider.OidcClient.ID != "" {
-		model.ClientID = types.StringValue(provider.OidcClient.ID)
-	}
+	model.SkipCertVer = types.BoolValue(provider.SkipCertVerify)
+	model.Disabled = types.BoolValue(provider.Disabled)
 
-	// With the write-only variant the state never holds the token, whatever
-	// the server returns.
+	// With the write-only variant the state never holds the token.
 	if model.TokenWOVer.IsNull() || model.TokenWOVer.IsUnknown() {
-		model.Token = scimTokenState(model.Token, provider.Token)
+		model.Token = scimTokenState(model.Token, provider.HasToken)
 	} else {
 		model.Token = types.StringNull()
 	}

@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	canaryDescription      = "set-outside-terraform"
+	canaryNotes            = "set-outside-terraform"
 	canaryAccessTokenMins  = int64(120)
 	canaryRefreshTokenMins = int64(4320)
 )
@@ -37,7 +37,7 @@ func setUnmanagedClientFields(id string) error {
 		PkceEnabled:                 current.PkceEnabled,
 		IsGroupRestricted:           current.IsGroupRestricted,
 		Credentials:                 current.Credentials,
-		Description:                 canaryDescription,
+		Notes:                       canaryNotes,
 		SkipConsent:                 true,
 		AccessTokenDurationMinutes:  canaryAccessTokenMins,
 		RefreshTokenDurationMinutes: canaryRefreshTokenMins,
@@ -60,8 +60,8 @@ func checkUnmanagedClientFieldsPreserved(id string) error {
 		return err
 	}
 
-	if got.Description != canaryDescription {
-		return fmt.Errorf("description was reset: got %q, want %q", got.Description, canaryDescription)
+	if got.Notes != canaryNotes {
+		return fmt.Errorf("notes were reset: got %q, want %q", got.Notes, canaryNotes)
 	}
 	if !got.SkipConsent {
 		return fmt.Errorf("skipConsent was reset to false")
@@ -98,7 +98,10 @@ func testAccModifyClient(id string, change func(*client.OIDCClientCreateRequest)
 		PkceEnabled:                 current.PkceEnabled,
 		IsGroupRestricted:           current.IsGroupRestricted,
 		Credentials:                 client.OIDCClientCredentials{FederatedIdentities: current.Credentials.FederatedIdentities},
-		Description:                 current.Description,
+		Notes:                       current.Notes,
+		Disabled:                    current.Disabled,
+		TokenSigningAlg:             current.TokenSigningAlg,
+		ClaimMappingPolicyID:        current.ClaimMappingPolicyID,
 		SkipConsent:                 current.SkipConsent,
 		AccessTokenDurationMinutes:  current.AccessTokenDurationMinutes,
 		RefreshTokenDurationMinutes: current.RefreshTokenDurationMinutes,

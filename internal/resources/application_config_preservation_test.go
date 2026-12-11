@@ -65,6 +65,9 @@ func testApplicationConfigSMTPPreservesSettings(t *testing.T, omitted types.Stri
 	// Not the server default ("true"): it must round-trip, not reset.
 	autoCreate := "false"
 	current.AutoCreateOIDCClientSecret = &autoCreate
+	// A valid Pocket ID 3 e-mail setup: SMTP on, with a host and sender.
+	smtpEnabled := "true"
+	current.SmtpEnabled = &smtpEnabled
 	body, err := json.Marshal(current)
 	require.NoError(t, err)
 	var expected map[string]string
@@ -80,12 +83,12 @@ func testApplicationConfigSMTPPreservesSettings(t *testing.T, omitted types.Stri
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.Method == http.MethodGet {
-			require.Equal(t, "/api/application-configuration/all", r.URL.Path)
+			require.Equal(t, "/api/admin/application-configuration", r.URL.Path)
 			require.NoError(t, json.NewEncoder(w).Encode(vars(expected)))
 			return
 		}
 		require.Equal(t, http.MethodPut, r.Method)
-		require.Equal(t, "/api/application-configuration", r.URL.Path)
+		require.Equal(t, "/api/admin/application-configuration", r.URL.Path)
 		var payload map[string]string
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
 		// v2.14 AppConfigUpdateDto requires all three WebAuthn strings.

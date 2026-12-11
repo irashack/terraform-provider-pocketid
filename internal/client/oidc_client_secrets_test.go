@@ -60,7 +60,7 @@ func TestClient_GenerateClientSecret(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.currentVersion, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				expectedCreateUrl := "/api/oidc/clients/test-client-id" + tt.expectedEndpoint
+				expectedCreateUrl := "/api/admin/clients/test-client-id" + tt.expectedEndpoint
 
 				switch r.URL.Path {
 				case "/api/version/current":
@@ -114,7 +114,7 @@ func TestClient_GenerateClientSecret(t *testing.T) {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = fmt.Fprint(w, `{"error":"API endpoint not found"}`)
 				return
-			case "/api/oidc/clients/test-client-id/secret":
+			case "/api/admin/clients/test-client-id/secret":
 				assert.Equal(t, "POST", r.Method)
 				w.Header().Set("Content-Type", "application/json")
 				if err := json.NewEncoder(w).Encode(map[string]string{"secret": expectedSecret}); err != nil {
@@ -167,7 +167,7 @@ func TestIssue96PocketID214(t *testing.T) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/version/current":
 			_, _ = fmt.Fprint(w, `{"currentVersion":"2.14.0"}`)
-		case "POST /api/oidc/clients/fixture/secrets":
+		case "POST /api/admin/clients/fixture/secrets":
 			posts.Add(1)
 			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, `{"id":"99999999-9999-4999-8999-999999999999","prefix":"synt","createdAt":"2026-08-01T00:00:00Z","secret":"synthetic-secret"}`)
@@ -280,7 +280,7 @@ func TestClient_DeleteClientSecret(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests++
 				assert.Equal(t, http.MethodDelete, r.Method)
-				assert.Equal(t, "/api/oidc/clients/c1/secrets/99999999-9999-4999-8999-999999999999", r.URL.EscapedPath())
+				assert.Equal(t, "/api/admin/clients/c1/secrets/99999999-9999-4999-8999-999999999999", r.URL.EscapedPath())
 				w.WriteHeader(tc.status)
 				_, _ = fmt.Fprint(w, tc.body)
 			}))
@@ -305,7 +305,7 @@ func TestClient_DeleteClientSecret(t *testing.T) {
 func TestClient_ListClientSecrets(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
-		assert.Equal(t, "/api/oidc/clients/c1/secrets", r.URL.EscapedPath())
+		assert.Equal(t, "/api/admin/clients/c1/secrets", r.URL.EscapedPath())
 		w.Header().Set("Content-Type", "application/json")
 		// OidcClientSecretDto as v2.14.0 to v2.17.0 serialize it.
 		_, _ = fmt.Fprint(w, `[{"id":"11111111-1111-4111-8111-111111111111","prefix":"abcd","createdAt":"2026-08-01T00:00:00Z","expiresAt":null,"isActive":true},`+
@@ -457,7 +457,7 @@ func TestClient_CreateClientSecret(t *testing.T) {
 		c, got := start(t, http.StatusCreated, created)
 		secret, err := c.CreateClientSecret(context.Background(), "c1", &client.ClientSecretOptions{Value: value})
 		require.NoError(t, err)
-		assert.Equal(t, []string{"POST /api/oidc/clients/c1/secrets"}, got.requests, "one POST, no version read")
+		assert.Equal(t, []string{"POST /api/admin/clients/c1/secrets"}, got.requests, "one POST, no version read")
 		assert.JSONEq(t, `{"secret":"`+value+`"}`, got.body)
 		assert.Equal(t, secretID, secret.ID)
 		assert.Equal(t, value, secret.Value)
@@ -478,7 +478,7 @@ func TestClient_CreateClientSecret(t *testing.T) {
 		require.True(t, errors.As(err, &status))
 		assert.True(t, status.MissingEndpoint)
 		assert.True(t, client.IsDefiniteRejection(err))
-		assert.Equal(t, []string{"POST /api/oidc/clients/c1/secrets"}, got.requests, "never the single-secret endpoint")
+		assert.Equal(t, []string{"POST /api/admin/clients/c1/secrets"}, got.requests, "never the single-secret endpoint")
 	})
 	t.Run("identity without value is returned with the error", func(t *testing.T) {
 		c, got := start(t, http.StatusCreated, `{"id":"`+secretID+`","prefix":"abcd","createdAt":"2026-10-02T10:00:00Z","isActive":true}`)
@@ -540,12 +540,12 @@ func TestClient_RevokeClientSecret(t *testing.T) {
 		"revoked but still listed":        {204, "", 200, listed(other, secretID), 1, "still listed after Pocket ID accepted"},
 		"revoked, list unreadable":        {204, "", 403, `{"error":"x"}`, 1, "could not be listed afterwards"},
 		"secret already gone":             {404, `{"error":"Client secret not found","code":"not_found","details":{"resource":"Client secret"}}`, 0, "", 0, ""},
-		"client already gone":             {404, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`, 0, "", 0, ""},
+		"client already gone":             {404, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`, 0, "", 0, ""},
 		"bare 404, then absent":           {404, `<html>proxy</html>`, 200, listed(other), 1, ""},
 		"bare 404, still listed":          {404, `<html>proxy</html>`, 200, listed(secretID), 1, "was not revoked"},
 		"server failure, then absent":     {503, "", 200, listed(), 1, ""},
 		"server failure, still listed":    {503, "", 200, listed(secretID), 1, "was not revoked"},
-		"server failure, client gone":     {503, "", 404, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`, 1, ""},
+		"server failure, client gone":     {503, "", 404, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`, 1, ""},
 		"server failure, list unreadable": {503, "", 403, `{"error":"x"}`, 1, "could not confirm"},
 		"revoked, list malformed":         {204, "", 200, `[{}]`, 1, "could not be listed afterwards"},
 		"server failure, list malformed":  {503, "", 200, `[{}]`, 1, "could not confirm"},
@@ -555,11 +555,11 @@ func TestClient_RevokeClientSecret(t *testing.T) {
 			deletes, lists := 0, 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.Method + " " + r.URL.Path {
-				case "DELETE /api/oidc/clients/c1/secrets/" + secretID:
+				case "DELETE /api/admin/clients/c1/secrets/" + secretID:
 					deletes++
 					w.WriteHeader(tc.deleteStatus)
 					_, _ = fmt.Fprint(w, tc.deleteBody)
-				case "GET /api/oidc/clients/c1/secrets":
+				case "GET /api/admin/clients/c1/secrets":
 					lists++
 					w.WriteHeader(tc.listStatus)
 					_, _ = fmt.Fprint(w, tc.listBody)

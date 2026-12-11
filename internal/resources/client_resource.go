@@ -70,6 +70,10 @@ type clientResourceModel struct {
 	SkipConsent                         types.Bool   `tfsdk:"skip_consent"`
 	AccessTokenDurationMinutes          types.Int64  `tfsdk:"access_token_duration_minutes"`
 	RefreshTokenDurationMinutes         types.Int64  `tfsdk:"refresh_token_duration_minutes"`
+	Notes                               types.String `tfsdk:"notes"`
+	Disabled                            types.Bool   `tfsdk:"disabled"`
+	DeviceCodeEnabled                   types.Bool   `tfsdk:"device_code_enabled"`
+	TokenSigningAlg                     types.String `tfsdk:"token_signing_alg"`
 	HasDarkLogo                         types.Bool   `tfsdk:"has_dark_logo"`
 	ClientType                          types.String `tfsdk:"client_type"`
 	PkceSupported                       types.Bool   `tfsdk:"pkce_supported"`
@@ -266,11 +270,50 @@ func (r *clientResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				},
 			},
 			"description": schema.StringAttribute{
-				Description: "A description of the client, at most 150 characters. When omitted, the client keeps the description it has (for example one set in the admin UI) and state shows it. Set it to `\"\"` to remove it.",
+				Description:        "Always empty: Pocket ID 3 removed client descriptions. Use `notes` instead. Only `\"\"` may be set, so a configuration written for Pocket ID 2 that clears it still plans cleanly.",
+				DeprecationMessage: "Pocket ID 3 removed client descriptions; this attribute is always empty and will be removed. Use notes instead.",
+				Optional:           true,
+				Computed:           true,
+				Validators: []validator.String{
+					stringvalidator.LengthAtMost(0),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"notes": schema.StringAttribute{
+				Description: "An administrator's notes about the client, at most 5000 characters; users never see them. When omitted, the client keeps the notes it has (for example ones written in the admin UI) and state shows them. Set it to `\"\"` to remove them.",
 				Optional:    true,
 				Computed:    true,
 				Validators: []validator.String{
-					stringvalidator.UTF8LengthAtMost(150),
+					stringvalidator.UTF8LengthAtMost(clientNotesMaxLength),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"disabled": schema.BoolAttribute{
+				Description: "Whether the client is disabled: Pocket ID refuses every sign-in and token request for it, and disabling it signs its users out. When omitted, the client keeps its current setting and state shows it.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"device_code_enabled": schema.BoolAttribute{
+				Description: "Whether the client may use the device authorization flow (sign-in with a code on another device), while the instance allows it at all (`device_login_enabled` of `pocketid_application_config`). Pocket ID's default is true. When omitted, the client keeps its current setting and state shows it.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.Bool{
+					boolplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"token_signing_alg": schema.StringAttribute{
+				Description: "The algorithm that signs the client's tokens: one of " + clientTokenSigningAlgsText + ", or `\"\"` for the instance's default signing key. When omitted, the client keeps its current setting and state shows it.",
+				Optional:    true,
+				Computed:    true,
+				Validators: []validator.String{
+					stringvalidator.OneOf(clientTokenSigningAlgs...),
 				},
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
@@ -726,6 +769,10 @@ func (r *clientResource) Read(ctx context.Context, req resource.ReadRequest, res
 	state.AllowedUserGroups = groupSetFromServer(clientResp.AllowedUserGroups, state.AllowedUserGroups)
 	state.IsGroupRestricted = types.BoolValue(clientResp.IsGroupRestricted)
 	state.Description = types.StringValue(clientResp.Description)
+	state.Notes = types.StringValue(clientResp.Notes)
+	state.Disabled = types.BoolValue(clientResp.Disabled)
+	state.DeviceCodeEnabled = types.BoolValue(deviceCodeEnabled(clientResp))
+	state.TokenSigningAlg = types.StringValue(clientResp.TokenSigningAlg)
 	state.SkipConsent = types.BoolValue(clientResp.SkipConsent)
 	state.AccessTokenDurationMinutes = optionalMinutes(clientResp.AccessTokenDurationMinutes)
 	state.RefreshTokenDurationMinutes = optionalMinutes(clientResp.RefreshTokenDurationMinutes)
@@ -759,7 +806,6 @@ func (r *clientResource) Read(ctx context.Context, req resource.ReadRequest, res
 // expose as attributes from the current server state into an update request,
 // so that updating a managed attribute does not reset them.
 func preserveUnmanagedClientFields(req *client.OIDCClientCreateRequest, current *client.OIDCClient) {
-	req.Description = current.Description
 	req.SkipConsent = current.SkipConsent
 	req.AccessTokenDurationMinutes = current.AccessTokenDurationMinutes
 	req.RefreshTokenDurationMinutes = current.RefreshTokenDurationMinutes
@@ -767,6 +813,11 @@ func preserveUnmanagedClientFields(req *client.OIDCClientCreateRequest, current 
 	req.HasDarkLogo = current.HasDarkLogo
 	req.LogoURL = current.LogoURL
 	req.DarkLogoURL = current.DarkLogoURL
+	req.ClaimMappingPolicyID = current.ClaimMappingPolicyID
+	req.Notes = current.Notes
+	req.Disabled = current.Disabled
+	req.TokenSigningAlg = current.TokenSigningAlg
+	// DeviceCodeEnabled stays nil: Pocket ID keeps its value then.
 }
 
 // Update updates the resource and sets the updated Terraform state on success.
@@ -908,8 +959,18 @@ func (r *clientResource) Update(ctx context.Context, req resource.UpdateRequest,
 	preserveUnmanagedClientFields(updateReq, current)
 	// Optional settings: a configured value is sent; an omitted one keeps
 	// the value the server holds right now (preserveUnmanagedClientFields).
-	if !config.Description.IsNull() {
-		updateReq.Description = plan.Description.ValueString()
+	if !config.Notes.IsNull() {
+		updateReq.Notes = plan.Notes.ValueString()
+	}
+	if !config.Disabled.IsNull() {
+		updateReq.Disabled = plan.Disabled.ValueBool()
+	}
+	if !config.DeviceCodeEnabled.IsNull() {
+		enabled := plan.DeviceCodeEnabled.ValueBool()
+		updateReq.DeviceCodeEnabled = &enabled
+	}
+	if !config.TokenSigningAlg.IsNull() {
+		updateReq.TokenSigningAlg = plan.TokenSigningAlg.ValueString()
 	}
 	if !config.SkipConsent.IsNull() {
 		updateReq.SkipConsent = plan.SkipConsent.ValueBool()
@@ -1242,7 +1303,10 @@ func buildCreateRequestFromPlan(ctx context.Context, plan *clientResourceModel) 
 
 	// Unset optional settings are left to the server's defaults.
 	return &client.OIDCClientCreateRequest{
-		Description:                         plan.Description.ValueString(),
+		Notes:                               plan.Notes.ValueString(),
+		Disabled:                            plan.Disabled.ValueBool(),
+		DeviceCodeEnabled:                   boolPointer(plan.DeviceCodeEnabled),
+		TokenSigningAlg:                     plan.TokenSigningAlg.ValueString(),
 		SkipConsent:                         plan.SkipConsent.ValueBool(),
 		AccessTokenDurationMinutes:          plan.AccessTokenDurationMinutes.ValueInt64(),
 		RefreshTokenDurationMinutes:         plan.RefreshTokenDurationMinutes.ValueInt64(),

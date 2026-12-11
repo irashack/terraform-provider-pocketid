@@ -6,6 +6,10 @@ import (
 	"net/url"
 )
 
+// CodeSignupDisabled is Pocket ID 3's answer (HTTP 403) to a signup token
+// created while user signups are disabled (apperror.SignupDisabled).
+const CodeSignupDisabled = "signup_disabled"
+
 // SignupToken is a signup token as Pocket ID lists it. Token is the secret a
 // new user presents to register: both the create and the list endpoints return
 // it, so it must never be logged or put in an error.
@@ -33,7 +37,7 @@ func (t *SignupToken) UserGroupIDs() []string {
 	return ids
 }
 
-// SignupTokenCreateRequest is the body of POST /api/signup-tokens
+// SignupTokenCreateRequest is the body of POST /api/admin/signup-tokens
 // (usersignup.signupTokenCreateDto). TTL is a Go duration string; Pocket ID
 // accepts more than one second and at most 31 days, and uses one hour when it
 // is empty. UsageLimit must be 1 to 100.
@@ -70,7 +74,10 @@ func (c *Client) CreateSignupToken(ctx context.Context, req *SignupTokenCreateRe
 		return nil, err
 	}
 
-	raw, err := c.doRequest(ctx, "POST", "/api/signup-tokens", &body)
+	raw, err := c.doRequest(ctx, "POST", "/api/admin/signup-tokens", &body)
+	if HasErrorCode(err, CodeSignupDisabled) {
+		return nil, fmt.Errorf("signup tokens can be created only while user signups are allowed: set allow_user_signups of pocketid_application_config to \"withToken\" or \"open\" first: %w", err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +111,7 @@ func (c *Client) CreateSignupToken(ctx context.Context, req *SignupTokenCreateRe
 // ListSignupTokens returns every signup token Pocket ID currently holds, with
 // its token value, in creation order. Expired tokens are not listed.
 func (c *Client) ListSignupTokens(ctx context.Context) ([]SignupToken, error) {
-	tokens, err := listAll(ctx, c, "signup tokens", "/api/signup-tokens", url.Values{}, func(t SignupToken) string { return t.ID })
+	tokens, err := listAll(ctx, c, "signup tokens", "/api/admin/signup-tokens", url.Values{}, func(t SignupToken) string { return t.ID })
 	if err != nil {
 		return nil, err
 	}
@@ -131,6 +138,6 @@ func (c *Client) DeleteSignupToken(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.doRequest(ctx, "DELETE", "/api/signup-tokens/"+segment, nil)
+	_, err = c.doRequest(ctx, "DELETE", "/api/admin/signup-tokens/"+segment, nil)
 	return err
 }

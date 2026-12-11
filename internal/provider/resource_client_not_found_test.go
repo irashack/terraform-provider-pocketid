@@ -26,7 +26,7 @@ resource "pocketid_client" "test" {
 }
 `, name, name)
 	deleteOutside := func() {
-		status, err := testAccAPI("DELETE", "/api/oidc/clients/"+name, nil, nil)
+		status, err := testAccAPI("DELETE", "/api/admin/clients/"+name, nil, nil)
 		if err != nil || status != http.StatusNoContent {
 			t.Fatalf("deleting the client outside Terraform failed: HTTP %d %v", status, err)
 		}
@@ -50,7 +50,7 @@ resource "pocketid_client" "test" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pocketid_client.test", "id", name),
 					func(*terraform.State) error {
-						status, err := testAccAPI("GET", "/api/oidc/clients/"+name, nil, nil)
+						status, err := testAccAPI("GET", "/api/admin/clients/"+name, nil, nil)
 						if err != nil || status != http.StatusOK {
 							return fmt.Errorf("the client was not created again: HTTP %d %v", status, err)
 						}

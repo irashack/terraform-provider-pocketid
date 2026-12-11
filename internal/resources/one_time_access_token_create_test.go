@@ -40,7 +40,7 @@ func TestOneTimeAccessTokenCreateOutcomes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			posts := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				require.Equal(t, "POST /api/users/"+tokenFixtureUserID+"/one-time-access-token", r.Method+" "+r.URL.Path)
+				require.Equal(t, "POST /api/admin/users/"+tokenFixtureUserID+"/one-time-access-token", r.Method+" "+r.URL.Path)
 				posts++
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tc.status)

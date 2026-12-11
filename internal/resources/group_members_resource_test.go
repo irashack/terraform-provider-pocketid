@@ -28,7 +28,7 @@ import (
 func gmUUID(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
 
 // gmServer is a fake Pocket ID that holds one group and a set of existing
-// users. PUT /api/user-groups/{id}/users keeps only the requested IDs that
+// users. PUT /api/admin/user-groups/{id}/users keeps only the requested IDs that
 // name an existing user, as the real server does.
 type gmServer struct {
 	t       *testing.T
@@ -88,7 +88,7 @@ func (s *gmServer) groupJSON() map[string]any {
 	}
 	return map[string]any{
 		"id": s.groupID, "name": "g", "friendlyName": "G", "createdAt": "2026-01-01T00:00:00Z",
-		"customClaims": []any{}, "users": users, "allowedOidcClients": []any{}, "ldapId": nil,
+		"customClaims": []any{}, "users": users, "allowedClients": []any{}, "ldapId": nil,
 	}
 }
 
@@ -102,7 +102,7 @@ func (s *gmServer) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.log = append(s.log, r.Method+" "+r.URL.Path)
-	base := "/api/user-groups/" + s.groupID
+	base := "/api/admin/user-groups/" + s.groupID
 	if r.Method == http.MethodPut {
 		s.putPaths = append(s.putPaths, r.URL.Path)
 	}
@@ -850,7 +850,7 @@ func TestGroupMembersResource_Read_OtherFailuresKeepState(t *testing.T) {
 		body   any
 	}{
 		"router 404":     {404, map[string]any{"error": "API endpoint not found"}},
-		"another object": {404, map[string]any{"error": "x", "code": "not_found", "details": map[string]any{"resource": "OIDC client"}}},
+		"another object": {404, map[string]any{"error": "x", "code": "not_found", "details": map[string]any{"resource": "Client"}}},
 		"forbidden":      {403, map[string]any{"error": "no"}},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -172,7 +172,7 @@ func TestAccResourceScimSync_runsTheSyncDuringTheApply(t *testing.T) {
 							LastSyncedAt *string `json:"lastSyncedAt"`
 						}
 						clientID := s.RootModule().Resources["pocketid_scim_service_provider.test"].Primary.Attributes["client_id"]
-						status, err := testAccAPI("GET", "/api/oidc/clients/"+clientID+"/scim-service-provider", nil, &view)
+						status, err := testAccAPI("GET", "/api/admin/clients/"+clientID+"/scim-service-provider", nil, &view)
 						if err != nil || status != http.StatusOK {
 							return fmt.Errorf("reading the SCIM service provider failed (HTTP %d)", status)
 						}

@@ -65,7 +65,7 @@ func (r *groupMembersResource) Schema(_ context.Context, _ resource.SchemaReques
 		Description: "Owns the whole membership of one Pocket-ID group: the users in `user_ids` are exactly the group's members.",
 		MarkdownDescription: "Owns the whole membership of one Pocket-ID group: the users in `user_ids` are exactly the group's members. " +
 			"Use it when Terraform should be the only writer of who is in the group; use `pocketid_group_membership` to add single users to a group that others also change.\n\n" +
-			"The group is written with one request (`PUT /api/user-groups/{id}/users`) that replaces the membership, so a plan that shows the new set is the whole change. " +
+			"The group is written with one request (`PUT /api/admin/user-groups/{id}/users`) that replaces the membership, so a plan that shows the new set is the whole change. " +
 			"A refresh reads the group's actual members, so a user added or removed outside Terraform shows up as a difference.\n\n" +
 			"~> **Do not combine with other writers of the same group's membership** For one group, do not use this resource together with `pocketid_group_membership`, " +
 			"with the `groups` attribute of `pocketid_user` on any user who is, or should be, a member, or with a second `pocketid_group_members`. " +

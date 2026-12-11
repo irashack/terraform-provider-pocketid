@@ -15,8 +15,8 @@ import (
 
 // apisMinVersion is the first Pocket ID release whose API endpoints this
 // provider uses: per-client grants (PUT and DELETE
-// /api/apis/{id}/clients/{clientId}, GET /api/api-access/{clientId}/apis) and
-// CIMD access (PUT /api/apis/{id}/cimd-access) were added in v2.14.0, which
+// /api/admin/apis/{id}/clients/{clientId}, GET /api/admin/api-access/{clientId}/apis) and
+// CIMD access (PUT /api/admin/apis/{id}/cimd-access) were added in v2.14.0, which
 // replaced the whole-client grant list of v2.13.0. The routes, DTOs and
 // service rules are unchanged from v2.14.0 to v2.17.0.
 const apisMinVersion = "2.14.0"

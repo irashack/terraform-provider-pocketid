@@ -7,7 +7,7 @@ import (
 // GetCurrentUser reads the user the API key belongs to, from
 // GET /api/users/me. Pocket ID accepts an API key on this route (it is an
 // any-signed-in-user route that resolves the key's owner) in every version
-// from 2.14.0 to 2.17.0, and answers with the same record GET /api/users/{id}
+// from 2.14.0 to 2.17.0, and answers with the same record GET /api/admin/users/{id}
 // gives, including the user's groups and custom claims.
 func (c *Client) GetCurrentUser(ctx context.Context) (*User, error) {
 	body, err := c.doRequest(ctx, "GET", "/api/users/me", nil)

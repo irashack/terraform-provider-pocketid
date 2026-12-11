@@ -31,30 +31,37 @@ output "ldap_enabled" {
 
 ### Read-Only
 
-- `accent_color` (String) Accent color used in the UI.
+- `accent_color` (String) Accent color used in the UI. Null on Pocket ID 3.0.0 or later, which removed the setting.
 - `allow_own_account_edit` (String) Whether users can edit their own account.
 - `allow_user_signups` (String) User signup mode.
 - `app_name` (String) The name of the application.
-- `auto_create_oidc_client_secret` (String) Whether Pocket ID creates a client secret of its own when a confidential OIDC client is created. Null on a server before Pocket ID 2.17.0, which does not have the setting.
+- `auto_create_client_secret` (String) Whether Pocket ID creates a client secret of its own when a confidential client is created. Null on a server before Pocket ID 3.0.0.
+- `auto_create_oidc_client_secret` (String) Whether Pocket ID creates a client secret of its own when a confidential OIDC client is created. Null on a server before Pocket ID 2.17.0 and on Pocket ID 3, which renamed it auto_create_client_secret.
 - `cimd_url_allowlist` (String) JSON array of the Client ID Metadata Document URL patterns Pocket ID accepts.
-- `disable_animations` (String) Whether UI animations are disabled.
-- `email_api_key_expiration_enabled` (String) Whether API key expiration emails are enabled.
+- `device_login_enabled` (String) Whether clients may use the device authorization flow. Null on a server before Pocket ID 3.0.0.
+- `disable_animations` (String) Whether UI animations are disabled. Null on Pocket ID 3.0.0 or later, which removed the setting.
+- `email_api_key_expiration_enabled` (String) Whether API key expiration emails are enabled. Null on Pocket ID 3.0.0 or later, which removed the setting.
+- `email_login_codes` (String) Whether users can ask for a login code by e-mail: "disabled", "enabled" or "optIn". Null on a server before Pocket ID 3.0.0.
+- `email_login_codes_for_admins` (String) Whether administrators can ask for a login code by e-mail too. Null on a server before Pocket ID 3.0.0.
 - `email_login_notification_enabled` (String, Deprecated) Whether login notification emails are enabled. Null on Pocket ID 2.19.0 or later, which replaced the setting with email_login_notification_mode.
-- `email_login_notification_mode` (String) When users are e-mailed about a sign-in: "disabled", "always", "ipAndUserAgent" or "browserRecognition". Null on a server before Pocket ID 2.19.0, which has email_login_notification_enabled instead.
-- `email_one_time_access_as_admin_enabled` (String) Whether admins can use one-time access email links.
-- `email_one_time_access_as_unauthenticated_enabled` (String) Whether unauthenticated users can request one-time access email links.
+- `email_login_notification_mode` (String) When users are e-mailed about a sign-in: "disabled", "always", "ipAndUserAgent" or "browserRecognition". Null on a server before Pocket ID 2.19.0, which has email_login_notification_enabled instead, and on Pocket ID 3, where each user chooses.
+- `email_one_time_access_as_admin_enabled` (String) Whether admins can use one-time access email links. Null on Pocket ID 3.0.0 or later, which removed the setting.
+- `email_one_time_access_as_unauthenticated_enabled` (String) Whether unauthenticated users can request one-time access email links. Null on Pocket ID 3.0.0 or later, which removed the setting.
 - `email_verification` (String) Whether users verify their e-mail address: "disabled", "optional" or "required". Null on a server before Pocket ID 2.19.0, which has email_verification_enabled instead.
 - `email_verification_enabled` (String, Deprecated) Whether email verification is enabled. Null on Pocket ID 2.19.0 or later, which replaced the setting with email_verification.
 - `emails_verified` (String) Whether user emails are considered verified.
+- `enabled_features` (String) JSON array of the optional features shown in the admin UI. Null on a server before Pocket ID 3.0.0.
 - `home_page_url` (String) URL of the application home page.
 - `id` (String) Fixed identifier of the application configuration singleton.
 - `ldap_admin_group_name` (String) LDAP group name granting admin privileges.
+- `ldap_allow_profile_picture_override` (String) Whether users synchronized from LDAP may replace their profile picture. Null on a server before Pocket ID 3.0.0.
 - `ldap_attribute_group_member` (String) LDAP attribute for group membership.
 - `ldap_attribute_group_name` (String) LDAP attribute for the group name.
 - `ldap_attribute_group_unique_identifier` (String) LDAP attribute for the group unique identifier.
 - `ldap_attribute_user_display_name` (String) LDAP attribute for the user display name.
 - `ldap_attribute_user_email` (String) LDAP attribute for the user email.
 - `ldap_attribute_user_first_name` (String) LDAP attribute for the user first name.
+- `ldap_attribute_user_language` (String) LDAP attribute for the user preferred language. Null on a server before Pocket ID 3.0.0.
 - `ldap_attribute_user_last_name` (String) LDAP attribute for the user last name.
 - `ldap_attribute_user_profile_picture` (String) LDAP attribute for the user profile picture.
 - `ldap_attribute_user_unique_identifier` (String) LDAP attribute for the user unique identifier.
@@ -71,6 +78,7 @@ output "ldap_enabled" {
 - `session_duration` (String) Session duration in minutes.
 - `signup_default_custom_claims` (String) JSON array of the custom claims every new user gets, as objects with string "key" and "value" properties.
 - `signup_default_user_group_ids` (String) JSON array of the user group IDs every new user is added to.
+- `smtp_enabled` (String) Whether Pocket ID sends e-mail at all. Null on a server before Pocket ID 3.0.0.
 - `smtp_from` (String) Email address used as the sender.
 - `smtp_host` (String) SMTP server host.
 - `smtp_port` (String) SMTP server port.
@@ -78,5 +86,6 @@ output "ldap_enabled" {
 - `smtp_tls` (String) SMTP TLS mode.
 - `smtp_user` (String) SMTP authentication user.
 - `webauthn_allow_synced_passkeys` (String) Whether synced passkeys are allowed (true or false).
+- `webauthn_attestation` (String) Which attestation a new passkey must have: "none", "verified", "l1", "l2" or "l3". Null on a server before Pocket ID 3.0.0.
 - `webauthn_authenticator_attachment` (String) Authenticator attachment: any, platform, or cross-platform.
 - `webauthn_user_verification` (String) Passkey user verification: required or preferred.

@@ -66,20 +66,20 @@ func (f *lockRaceFake) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/api/version/current":
 		_, _ = fmt.Fprint(w, `{"currentVersion":"2.17.0"}`)
-	case r.Method == http.MethodGet && path == "/api/oidc/clients/app":
+	case r.Method == http.MethodGet && path == "/api/admin/clients/app":
 		f.mu.Lock()
 		created := f.created
 		f.mu.Unlock()
 		if !created {
 			w.WriteHeader(http.StatusNotFound)
-			_, _ = fmt.Fprint(w, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`)
+			_, _ = fmt.Fprint(w, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`)
 			return
 		}
 		f.record("GET app")
 		_, _ = fmt.Fprint(w, clientJSON("app"))
-	case r.Method == http.MethodGet && path == "/api/oidc/clients/other":
+	case r.Method == http.MethodGet && path == "/api/admin/clients/other":
 		_, _ = fmt.Fprint(w, clientJSON("other"))
-	case r.Method == http.MethodPost && path == "/api/oidc/clients":
+	case r.Method == http.MethodPost && path == "/api/admin/clients":
 		f.mu.Lock()
 		f.created = true
 		f.secrets["app"] = []string{lockRaceAutoID}
@@ -87,7 +87,7 @@ func (f *lockRaceFake) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusCreated)
 		body := strings.TrimSuffix(clientJSON("app"), "}") + `,"createdSecret":{"id":"` + lockRaceAutoID + `","prefix":"auto","secret":"autosynthetic-server-created"}}`
 		_, _ = fmt.Fprint(w, body)
-	case r.Method == http.MethodDelete && path == "/api/oidc/clients/app/secrets/"+lockRaceAutoID:
+	case r.Method == http.MethodDelete && path == "/api/admin/clients/app/secrets/"+lockRaceAutoID:
 		f.record("DELETE auto")
 		f.arriveMu.Do(func() { close(f.arrived) })
 		<-f.release
@@ -96,7 +96,7 @@ func (f *lockRaceFake) serve(w http.ResponseWriter, r *http.Request) {
 		f.mu.Unlock()
 		w.WriteHeader(http.StatusServiceUnavailable)
 	case r.Method == http.MethodGet && strings.HasSuffix(path, "/secrets"):
-		id := strings.TrimSuffix(strings.TrimPrefix(path, "/api/oidc/clients/"), "/secrets")
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/api/admin/clients/"), "/secrets")
 		if id == "app" {
 			f.record("LIST app")
 		}
@@ -108,7 +108,7 @@ func (f *lockRaceFake) serve(w http.ResponseWriter, r *http.Request) {
 		f.mu.Unlock()
 		_, _ = fmt.Fprint(w, "["+strings.Join(list, ",")+"]")
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/secrets"):
-		id := strings.TrimSuffix(strings.TrimPrefix(path, "/api/oidc/clients/"), "/secrets")
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/api/admin/clients/"), "/secrets")
 		raw, _ := io.ReadAll(r.Body)
 		var body struct {
 			Secret string `json:"secret"`
@@ -365,7 +365,7 @@ func TestClientUpdateHoldsTheSecretLockForSecretChangesOnly(t *testing.T) {
 				assert.True(t, locked, "%s runs under the secret lock", call)
 			}
 		}
-		for _, locked := range held["PUT /api/oidc/clients/c1"] {
+		for _, locked := range held["PUT /api/admin/clients/c1"] {
 			assert.False(t, locked, "the client's PUT runs without the secret lock")
 		}
 		assert.False(t, clientSecretLockHeld("c1"), "the lock is released afterwards")
@@ -384,7 +384,7 @@ func TestClientUpdateHoldsTheSecretLockForSecretChangesOnly(t *testing.T) {
 		planned.ClientSecret, planned.ClientSecretID = types.StringUnknown(), types.StringUnknown()
 		resp, _ := runUpdate(t, r, prior, planned, configOf(planned))
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		assertHeld(t, held(), "POST /api/oidc/clients/c1/secrets")
+		assertHeld(t, held(), "POST /api/admin/clients/c1/secrets")
 	})
 	t.Run("revocation of a secret identified by its prefix", func(t *testing.T) {
 		fake := managedFake(t, "2.17.0")
@@ -398,7 +398,7 @@ func TestClientUpdateHoldsTheSecretLockForSecretChangesOnly(t *testing.T) {
 		planned.ClientSecret, planned.ClientSecretID = types.StringNull(), types.StringNull()
 		resp, _ := runUpdate(t, r, prior, planned, configOf(planned))
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		assertHeld(t, held(), "GET /api/oidc/clients/c1/secrets", "DELETE /api/oidc/clients/c1/secrets/"+heldID)
+		assertHeld(t, held(), "GET /api/admin/clients/c1/secrets", "DELETE /api/admin/clients/c1/secrets/"+heldID)
 	})
 }
 
@@ -416,15 +416,15 @@ func TestClientSecretResource_UncertainCreateCountsSecretsAsUUIDs(t *testing.T) 
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/version/current":
 			_, _ = fmt.Fprint(w, `{"currentVersion":"2.17.0"}`)
-		case "GET /api/oidc/clients/app":
+		case "GET /api/admin/clients/app":
 			_, _ = fmt.Fprint(w, `{"id":"app","name":"app","callbackURLs":[],"isPublic":false,"allowedUserGroups":[]}`)
-		case "GET /api/oidc/clients/app/secrets":
+		case "GET /api/admin/clients/app/secrets":
 			if !posted {
 				_, _ = fmt.Fprint(w, "["+object(strings.ToUpper(existing))+"]")
 				return
 			}
 			_, _ = fmt.Fprint(w, "["+object(existing)+","+object(created)+"]")
-		case "POST /api/oidc/clients/app/secrets":
+		case "POST /api/admin/clients/app/secrets":
 			posted = true
 			w.WriteHeader(http.StatusBadGateway)
 		default:
@@ -464,7 +464,7 @@ func requireLocked(t *testing.T, held map[string][]bool, from int, call string) 
 // cleanup of a failed create. Each releases it when done.
 func TestClientSecretLock_ReadsDeletesAndCleanup(t *testing.T) {
 	const heldSecret = "00000000-0000-4000-8000-000000000000"
-	secretsList := "GET /api/oidc/clients/c1/secrets"
+	secretsList := "GET /api/admin/clients/c1/secrets"
 
 	t.Run("client refresh identifying the stored secret", func(t *testing.T) {
 		fake := managedFake(t, "2.17.0")
@@ -475,14 +475,14 @@ func TestClientSecretLock_ReadsDeletesAndCleanup(t *testing.T) {
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 		assert.Equal(t, heldSecret, after.ClientSecretID.ValueString())
 		requireLocked(t, held(), 0, secretsList)
-		for _, locked := range held()["GET /api/oidc/clients/c1"] {
+		for _, locked := range held()["GET /api/admin/clients/c1"] {
 			assert.False(t, locked, "the client's own GET runs without the secret lock")
 		}
 		assert.False(t, clientSecretLockHeld("c1"))
 	})
 
 	t.Run("client refresh reconciling a pending revocation", func(t *testing.T) {
-		revoke := "DELETE /api/oidc/clients/c1/secrets/" + heldSecret
+		revoke := "DELETE /api/admin/clients/c1/secrets/" + heldSecret
 		fake := managedFake(t, "2.17.0")
 		fake.fail[revoke] = 503
 		c, held := lockObservingServer(t, fake)
@@ -511,7 +511,7 @@ func TestClientSecretLock_ReadsDeletesAndCleanup(t *testing.T) {
 		resp := resource.DeleteResponse{State: state}
 		(&clientResource{client: c}).Delete(ctx, resource.DeleteRequest{State: state}, &resp)
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		requireLocked(t, held(), 0, "DELETE /api/oidc/clients/c1")
+		requireLocked(t, held(), 0, "DELETE /api/admin/clients/c1")
 		assert.False(t, clientSecretLockHeld("c1"))
 	})
 
@@ -526,7 +526,7 @@ func TestClientSecretLock_ReadsDeletesAndCleanup(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			method, suffix, _ := strings.Cut(setup.fail, " ")
-			failed := method + " /api/oidc/clients/" + generatedClientID + suffix
+			failed := method + " /api/admin/clients/" + generatedClientID + suffix
 			fake := newFakePocketID(t, setup.version, &fakeClient{ID: generatedClientID})
 			fake.fail[failed] = 400
 			fake.groups[groupA] = true
@@ -544,7 +544,7 @@ func TestClientSecretLock_ReadsDeletesAndCleanup(t *testing.T) {
 			(&clientResource{client: c}).Create(ctx, resource.CreateRequest{Plan: plan}, &resp)
 			require.True(t, resp.Diagnostics.HasError())
 			require.Equal(t, 1, fake.called(failed))
-			requireLocked(t, held(), 0, "DELETE /api/oidc/clients/"+generatedClientID)
+			requireLocked(t, held(), 0, "DELETE /api/admin/clients/"+generatedClientID)
 			if setup.groups {
 				for _, locked := range held()[failed] {
 					assert.False(t, locked, "the group write runs without the secret lock")
@@ -560,9 +560,9 @@ func TestClientSecretLock_ReadsDeletesAndCleanup(t *testing.T) {
 			switch r.Method + " " + r.URL.Path {
 			case "GET /api/version/current":
 				_, _ = fmt.Fprint(w, `{"currentVersion":"2.17.0"}`)
-			case "GET /api/oidc/clients/app":
+			case "GET /api/admin/clients/app":
 				_, _ = fmt.Fprint(w, `{"id":"app","name":"app","callbackURLs":[],"isPublic":false,"allowedUserGroups":[]}`)
-			case "GET /api/oidc/clients/app/secrets":
+			case "GET /api/admin/clients/app/secrets":
 				_, _ = fmt.Fprint(w, "["+clientSecretObject(clientSecretTestID, "GENE")+"]")
 			default:
 				t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -572,7 +572,7 @@ func TestClientSecretLock_ReadsDeletesAndCleanup(t *testing.T) {
 		resp, got := clientSecretRead(t, c, clientSecretStored())
 		require.False(t, resp.Diagnostics.HasError(), clientSecretDiagText(resp.Diagnostics))
 		require.NotNil(t, got)
-		requireLocked(t, held(), 0, "GET /api/oidc/clients/app/secrets")
+		requireLocked(t, held(), 0, "GET /api/admin/clients/app/secrets")
 		assert.False(t, clientSecretLockHeld("app"))
 	})
 }

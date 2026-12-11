@@ -26,7 +26,7 @@ func TestClient_SetGroupMembers_SendsTheWholeSetAndReturnsWhatTheServerHolds(t *
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPut, r.Method)
-		assert.Equal(t, "/api/user-groups/"+groupMembersGroup+"/users", r.URL.Path)
+		assert.Equal(t, "/api/admin/user-groups/"+groupMembersGroup+"/users", r.URL.Path)
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		// The server keeps only the first of the two IDs.
 		_, _ = w.Write([]byte(`{"id":"` + groupMembersGroup + `","users":[{"id":"` + groupMembersUser1 + `"}]}`))

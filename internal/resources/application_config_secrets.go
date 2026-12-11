@@ -34,6 +34,9 @@ type appConfigSecret struct {
 	plain, writeOnly, version func(*applicationConfigModel) *types.String
 	// server selects the field of the client configuration.
 	server func(*client.ApplicationConfig) *string
+	// serverSettings select the settings that name the server the secret is
+	// for: Pocket ID 3 asks for the secret again when one of them changes.
+	serverSettings []func(*applicationConfigModel) *types.String
 }
 
 var appConfigSecrets = []appConfigSecret{
@@ -43,6 +46,10 @@ var appConfigSecrets = []appConfigSecret{
 		writeOnly: func(m *applicationConfigModel) *types.String { return &m.SmtpPasswordWO },
 		version:   func(m *applicationConfigModel) *types.String { return &m.SmtpPasswordWOVersion },
 		server:    func(c *client.ApplicationConfig) *string { return &c.SmtpPassword },
+		serverSettings: []func(*applicationConfigModel) *types.String{
+			func(m *applicationConfigModel) *types.String { return &m.SmtpHost },
+			func(m *applicationConfigModel) *types.String { return &m.SmtpPort },
+		},
 	},
 	{
 		attribute: "ldap_bind_password", label: "LDAP bind password",
@@ -50,6 +57,9 @@ var appConfigSecrets = []appConfigSecret{
 		writeOnly: func(m *applicationConfigModel) *types.String { return &m.LdapBindPasswordWO },
 		version:   func(m *applicationConfigModel) *types.String { return &m.LdapBindPasswordWOVersion },
 		server:    func(c *client.ApplicationConfig) *string { return &c.LdapBindPassword },
+		serverSettings: []func(*applicationConfigModel) *types.String{
+			func(m *applicationConfigModel) *types.String { return &m.LdapUrl },
+		},
 	},
 }
 
@@ -65,7 +75,7 @@ func (s appConfigSecret) schemaAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		s.writeOnlyAttribute(): schema.StringAttribute{
 			Description: fmt.Sprintf("The %s as a write-only value: Terraform never stores it in plan or state, and %s is then null in state. "+
-				"It is sent when the resource is created and whenever `%s` changes; any other update keeps the %s Pocket ID holds. "+
+				"It is sent when the resource is created, whenever `%s` changes, and when the server it is for changes (Pocket ID asks for it again then); any other update keeps the %s Pocket ID holds. "+
 				"Requires `%s`. Needs Terraform 1.11 or later, or OpenTofu 1.11 or later. Conflicts with `%s`.",
 				s.label, "`"+s.attribute+"`", s.versionAttribute(), s.label, s.versionAttribute(), s.attribute),
 			Optional:  true,
@@ -109,12 +119,14 @@ func (s appConfigSecret) planWriteOnlyMode(ctx context.Context, config tfsdk.Con
 }
 
 // valueToSend returns the write-only value to send, if one must be sent: on
-// create, and on an update that changes the version. prior is nil on create.
+// create, on an update that changes the version, and on one that changes the
+// secret's server (Pocket ID 3 refuses to keep the secret then). prior is nil
+// on create.
 func (s appConfigSecret) valueToSend(config, plan, prior *applicationConfigModel) (*string, error) {
 	if !s.writeOnlyMode(config) {
 		return nil, nil
 	}
-	if prior != nil && s.version(plan).Equal(*s.version(prior)) {
+	if prior != nil && s.version(plan).Equal(*s.version(prior)) && !s.serverChanges(plan, prior) {
 		return nil, nil
 	}
 	value := *s.writeOnly(config)
@@ -125,12 +137,29 @@ func (s appConfigSecret) valueToSend(config, plan, prior *applicationConfigModel
 	return &v, nil
 }
 
+// serverChanges reports whether plan changes a setting that names the
+// secret's server; a value that is not known yet counts as a change.
+func (s appConfigSecret) serverChanges(plan, prior *applicationConfigModel) bool {
+	for _, setting := range s.serverSettings {
+		planned, held := *setting(plan), *setting(prior)
+		if planned.IsUnknown() || (!planned.IsNull() && !planned.Equal(held)) {
+			return true
+		}
+	}
+	return false
+}
+
 // forState is the plain attribute's value in state after a read or an
 // update. prior is the value in state (Read) or the planned value (apply);
 // mode is the model whose version decides write-only mode.
 func (s appConfigSecret) forState(prior types.String, mode *applicationConfigModel, server string) types.String {
 	if s.writeOnlyMode(mode) || prior.IsNull() || prior.IsUnknown() {
 		return types.StringNull()
+	}
+	// Pocket ID 3 never returns a secret that is set, only a marker, so the
+	// value in state stays what was last sent.
+	if server == client.RedactedSecret {
+		return prior
 	}
 	return types.StringValue(server)
 }

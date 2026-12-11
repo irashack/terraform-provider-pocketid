@@ -27,13 +27,13 @@ import (
 // fakeClient is the one OIDC client a fakePocketID holds, with the fields its
 // update replaces (OidcService.UpdateClient and updateOIDCClientModelFromDto).
 type fakeClient struct {
-	ID, Name, Description, LaunchURL, BackchannelURL, ClientType string
-	Callbacks, LogoutCallbacks                                   []string
-	IsPublic, PkceEnabled, PkceSupported, PAR, Reauth            bool
-	SkipConsent, Restricted, HasLogo, HasDarkLogo                bool
-	AccessMinutes, RefreshMinutes                                int64
-	Allowed                                                      []string
-	FederatedIdentities                                          []map[string]any
+	ID, Name, Notes, LaunchURL, BackchannelURL, ClientType string
+	Callbacks, LogoutCallbacks                             []string
+	IsPublic, PkceEnabled, PkceSupported, PAR, Reauth      bool
+	SkipConsent, Restricted, HasLogo, HasDarkLogo          bool
+	AccessMinutes, RefreshMinutes                          int64
+	Allowed                                                []string
+	FederatedIdentities                                    []map[string]any
 }
 
 // fakeSecret is one of the client's secrets.
@@ -147,7 +147,7 @@ func (f *fakePocketID) clientJSON() map[string]any {
 		launch = c.LaunchURL
 	}
 	body := map[string]any{
-		"id": c.ID, "name": c.Name, "description": c.Description, "hasLogo": c.HasLogo, "hasDarkLogo": c.HasDarkLogo,
+		"id": c.ID, "name": c.Name, "notes": c.Notes, "disabled": false, "deviceCodeEnabled": true, "tokenSigningAlg": "", "hasLogo": c.HasLogo, "hasDarkLogo": c.HasDarkLogo,
 		"launchURL": launch, "requiresReauthentication": c.Reauth, "clientType": c.ClientType,
 		"callbackURLs": c.Callbacks, "logoutCallbackURLs": c.LogoutCallbacks, "isPublic": c.IsPublic, "pkceEnabled": c.PkceEnabled,
 		"requiresPushedAuthorizationRequests": c.PAR, "skipConsent": c.SkipConsent, "isGroupRestricted": c.Restricted,
@@ -192,7 +192,7 @@ func (f *fakePocketID) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `{"error":"synthetic failure"}`)
 		return
 	}
-	base := "/api/oidc/clients/" + f.client.ID
+	base := "/api/admin/clients/" + f.client.ID
 	write := func(status int, v any) {
 		w.WriteHeader(status)
 		if f.lostResponse[call] {
@@ -204,7 +204,7 @@ func (f *fakePocketID) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case call == "GET /api/version/current":
 		write(200, map[string]string{"currentVersion": f.version})
-	case call == "POST /api/oidc/clients":
+	case call == "POST /api/admin/clients":
 		var in map[string]any
 		require.NoError(f.t, json.NewDecoder(r.Body).Decode(&in))
 		f.puts = append(f.puts, in)
@@ -228,7 +228,7 @@ func (f *fakePocketID) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		write(201, body)
 	case call == "GET "+base && f.missing:
-		write(404, map[string]any{"error": "OIDC client not found", "code": "not_found", "details": map[string]string{"resource": "OIDC client"}})
+		write(404, map[string]any{"error": "Client not found", "code": "not_found", "details": map[string]string{"resource": "Client"}})
 	case call == "GET "+base:
 		write(200, f.clientJSON())
 	case call == "PUT "+base:
@@ -314,7 +314,7 @@ func (f *fakePocketID) applyUpdate(in map[string]any) {
 		return out
 	}
 	was := c.Restricted
-	c.Description = str("description")
+	c.Notes = str("notes")
 	c.Reauth = boolean("requiresReauthentication")
 	c.PAR = boolean("requiresPushedAuthorizationRequests")
 	c.SkipConsent = boolean("skipConsent")
@@ -363,6 +363,7 @@ func managedModel() clientResourceModel {
 	m.ClientSecretID = types.StringValue("00000000-0000-4000-8000-000000000000")
 	m.IsGroupRestricted = types.BoolValue(false)
 	m.Description, m.SkipConsent = types.StringValue(""), types.BoolValue(false)
+	m.Notes, m.Disabled, m.DeviceCodeEnabled, m.TokenSigningAlg = types.StringValue(""), types.BoolValue(false), types.BoolValue(true), types.StringValue("")
 	m.AccessTokenDurationMinutes, m.RefreshTokenDurationMinutes = types.Int64Value(60), types.Int64Value(43200)
 	m.HasDarkLogo, m.ClientType, m.PkceSupported = types.BoolValue(false), types.StringValue("standard"), types.BoolValue(false)
 	return m
@@ -388,6 +389,7 @@ func configOf(m clientResourceModel) clientResourceModel {
 	m.HasDarkLogo, m.ClientType, m.PkceSupported = types.BoolNull(), types.StringNull(), types.BoolNull()
 	if !m.Description.IsUnknown() {
 		m.Description, m.SkipConsent = types.StringNull(), types.BoolNull()
+		m.Notes, m.Disabled, m.DeviceCodeEnabled, m.TokenSigningAlg = types.StringNull(), types.BoolNull(), types.BoolNull(), types.StringNull()
 		m.AccessTokenDurationMinutes, m.RefreshTokenDurationMinutes = types.Int64Null(), types.Int64Null()
 	}
 	if !m.IsGroupRestricted.IsUnknown() {

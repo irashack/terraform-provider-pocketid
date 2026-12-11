@@ -39,7 +39,7 @@ func TestAccResourceGroupMembership_pendingAdditionSurvivesRefresh(t *testing.T)
 	t.Cleanup(func() { _ = c.DeleteUserGroup(context.Background(), group.ID) })
 
 	proxyURL, release := testAccHoldingProxy(t, func(r *http.Request) bool {
-		return r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/api/users/"+userID+"/user-groups")
+		return r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/api/admin/users/"+userID+"/user-groups")
 	})
 	config := fmt.Sprintf(`
 provider "pocketid" {

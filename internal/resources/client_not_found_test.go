@@ -33,7 +33,7 @@ func notFoundServer(t *testing.T, body string) (*client.Client, *int) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.URL.Path != "/api/oidc/clients/c1" {
+		if r.URL.Path != "/api/admin/clients/c1" {
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")

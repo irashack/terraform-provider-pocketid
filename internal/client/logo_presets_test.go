@@ -16,7 +16,7 @@ import (
 
 func TestFindLogoPreset(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/oidc/logo-presets", r.URL.Path)
+		assert.Equal(t, "/api/admin/logo-presets", r.URL.Path)
 		assert.Equal(t, "jellyfin", r.URL.Query().Get("search"))
 		_, _ = fmt.Fprint(w, `[{"name":"Jellyfin Vue","reference":"jellyfin-vue","logoUrl":"https://cdn.example/svg/jellyfin-vue.svg"},`+
 			`{"name":"Jellyfin","reference":"jellyfin","logoUrl":"https://cdn.example/svg/jellyfin.svg","darkLogoUrl":"https://cdn.example/svg/jellyfin-light.svg"}]`)

@@ -69,13 +69,16 @@ type Resource struct {
 var (
 	ResourceUser                = Resource{Code: "user_not_found"}
 	ResourceUserGroup           = Resource{Code: "not_found", Name: "User group"}
-	ResourceOIDCClient          = Resource{Code: "not_found", Name: "OIDC client"}
+	ResourceOIDCClient          = Resource{Code: "not_found", Name: "Client"}
 	ResourceClientSecret        = Resource{Code: "not_found", Name: "Client secret"}
 	ResourceSCIMServiceProvider = Resource{Code: "not_found", Name: "SCIM service provider"}
 	ResourceAPI                 = Resource{Code: "not_found", Name: "API"}
 	ResourcePasskey             = Resource{Code: "not_found", Name: "Passkey"}
 	ResourceAPIKey              = Resource{Code: "api_key_not_found"}
 	ResourceImage               = Resource{Code: "image_not_found"}
+	// ResourceSignupToken is Pocket ID 3's answer to deleting a token that is
+	// gone, expired ones included; 2.x answered 204.
+	ResourceSignupToken = Resource{Code: "not_found", Name: "Signup token"}
 )
 
 const codeNotFound = "not_found"

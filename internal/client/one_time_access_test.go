@@ -17,7 +17,7 @@ import (
 func TestClient_CreateOneTimeAccessToken(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "POST", r.Method)
-		assert.Equal(t, "/api/users/11111111-1111-4111-8111-111111111111/one-time-access-token", r.URL.Path)
+		assert.Equal(t, "/api/admin/users/11111111-1111-4111-8111-111111111111/one-time-access-token", r.URL.Path)
 
 		var req client.OneTimeAccessTokenRequest
 		err := json.NewDecoder(r.Body).Decode(&req)

@@ -120,12 +120,8 @@ func TestClient_ReturnedIDsAreChecked(t *testing.T) {
 			_, err := c.GetClientScimServiceProvider(ctx, "app")
 			return err
 		}, false, nil},
-		{"GetClientScimServiceProvider: another client's provider", `{"id":"` + returnedIDsSCIM + `","oidcClient":{"id":"other"}}`, func(c *client.Client) error {
-			_, err := c.GetClientScimServiceProvider(ctx, "app")
-			return err
-		}, false, nil},
-		{"UpdateScimServiceProvider: another provider", `{"id":"` + returnedIDsOther + `","oidcClient":{"id":""}}`, func(c *client.Client) error {
-			_, err := c.UpdateScimServiceProvider(ctx, returnedIDsSCIM, &client.ScimServiceProviderCreateRequest{OidcClientID: "app"})
+		{"UpdateScimServiceProvider: another provider", `{"id":"` + returnedIDsOther + `"}`, func(c *client.Client) error {
+			_, err := c.UpdateScimServiceProvider(ctx, returnedIDsSCIM, &client.ScimServiceProviderCreateRequest{ClientID: "app"})
 			return err
 		}, true, nil},
 		// signup_tokens.go
@@ -154,11 +150,11 @@ func TestClient_ReturnedIDsAreChecked(t *testing.T) {
 		// current_user.go
 		{"GetCurrentUser: reflected group ID", userJSON(returnedIDsUser, returnedIDsKey), func(c *client.Client) error { _, err := c.GetCurrentUser(ctx); return err }, false, nil},
 		// group_relations.go
-		{"GetUserGroupDetail: another group", `{"id":"` + returnedIDsOther + `","customClaims":[],"users":[],"allowedOidcClients":[]}`, func(c *client.Client) error {
+		{"GetUserGroupDetail: another group", `{"id":"` + returnedIDsOther + `","customClaims":[],"users":[],"allowedClients":[]}`, func(c *client.Client) error {
 			_, err := c.GetUserGroupDetail(ctx, returnedIDsGroup)
 			return err
 		}, false, nil},
-		{"GetUserGroupDetail: reflected client ID", `{"id":"` + returnedIDsGroup + `","customClaims":[],"users":[],"allowedOidcClients":[{"id":"x` + returnedIDsKey + `"}]}`, func(c *client.Client) error {
+		{"GetUserGroupDetail: reflected client ID", `{"id":"` + returnedIDsGroup + `","customClaims":[],"users":[],"allowedClients":[{"id":"x` + returnedIDsKey + `"}]}`, func(c *client.Client) error {
 			_, err := c.GetUserGroupDetail(ctx, returnedIDsGroup)
 			return err
 		}, false, nil},
@@ -214,12 +210,12 @@ func TestClient_ReturnedUUIDsCompareWithoutCase(t *testing.T) {
 	// is already a membership.
 	c, paths := returnedIDsServer(t, userJSON(returnedIDsUser, returnedIDsOther))
 	require.Error(t, c.AddUserToGroup(ctx, upper, returnedIDsGroup), "the fake keeps the old groups, so the new one is missing")
-	assert.Contains(t, *paths, "PUT /api/users/"+returnedIDsUser+"/user-groups")
-	assert.NotContains(t, *paths, "PUT /api/users/"+upper+"/user-groups")
+	assert.Contains(t, *paths, "PUT /api/admin/users/"+returnedIDsUser+"/user-groups")
+	assert.NotContains(t, *paths, "PUT /api/admin/users/"+upper+"/user-groups")
 
 	c, paths = returnedIDsServer(t, userJSON(returnedIDsUser, returnedIDsGroup))
 	require.NoError(t, c.AddUserToGroup(ctx, returnedIDsUser, strings.ToUpper(returnedIDsGroup)))
-	assert.Equal(t, []string{"GET /api/users/" + returnedIDsUser}, *paths, "already a member: nothing is written")
+	assert.Equal(t, []string{"GET /api/admin/users/" + returnedIDsUser}, *paths, "already a member: nothing is written")
 
 	// A removal that compared case-sensitively would find nothing to remove
 	// and report success while the membership stays.
@@ -227,7 +223,7 @@ func TestClient_ReturnedUUIDsCompareWithoutCase(t *testing.T) {
 	err = c.RemoveUserFromGroup(ctx, returnedIDsUser, strings.ToUpper(returnedIDsGroup))
 	var mismatch *client.UserGroupsMismatchError
 	require.ErrorAs(t, err, &mismatch, "the fake keeps the group, so the removal is reported as not applied")
-	assert.Contains(t, *paths, "PUT /api/users/"+returnedIDsUser+"/user-groups")
+	assert.Contains(t, *paths, "PUT /api/admin/users/"+returnedIDsUser+"/user-groups")
 
 	held, err := c.UserHasGroupMembership(ctx, returnedIDsUser, strings.ToUpper(returnedIDsGroup))
 	require.NoError(t, err)
@@ -273,7 +269,7 @@ func TestClient_AreaDecodeErrorsAreTheFoundationsSentinels(t *testing.T) {
 	}{
 		"GetCurrentUser":   {`{"id":"` + returnedIDsUser + `","isAdmin":` + literal + `}`, func(c *client.Client) error { _, err := c.GetCurrentUser(ctx); return err }},
 		"ListUserPasskeys": {`[{"id":"` + returnedIDsUser + `","backupState":` + literal + `}]`, func(c *client.Client) error { _, err := c.ListUserPasskeys(ctx, returnedIDsUser); return err }},
-		"GetUserGroupDetail": {`{"id":"` + returnedIDsGroup + `","customClaims":[],"users":[],"allowedOidcClients":[],"ldapId":` + literal + `}`, func(c *client.Client) error {
+		"GetUserGroupDetail": {`{"id":"` + returnedIDsGroup + `","customClaims":[],"users":[],"allowedClients":[],"ldapId":` + literal + `}`, func(c *client.Client) error {
 			_, err := c.GetUserGroupDetail(ctx, returnedIDsGroup)
 			return err
 		}},
@@ -425,11 +421,11 @@ func TestClient_BodyIdentifiersCarryingTheKeyAreNotSent(t *testing.T) {
 			return err
 		},
 		"CreateScimServiceProvider": func(c *client.Client) error {
-			_, err := c.CreateScimServiceProvider(ctx, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", OidcClientID: "app-" + returnedIDsKey})
+			_, err := c.CreateScimServiceProvider(ctx, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", ClientID: "app-" + returnedIDsKey})
 			return err
 		},
 		"UpdateScimServiceProvider": func(c *client.Client) error {
-			_, err := c.UpdateScimServiceProvider(ctx, returnedIDsSCIM, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", OidcClientID: "app-" + returnedIDsKey})
+			_, err := c.UpdateScimServiceProvider(ctx, returnedIDsSCIM, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", ClientID: "app-" + returnedIDsKey})
 			return err
 		},
 	}

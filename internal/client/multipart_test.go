@@ -51,11 +51,11 @@ func TestUpload_SendsOneMultipartFile(t *testing.T) {
 	c, err := NewClient(server.URL, "test-token", false, 30)
 	require.NoError(t, err)
 
-	body, err := c.upload(context.Background(), http.MethodPost, "/api/oidc/clients/c1/logo?light=false", pngFile(), 2<<20)
+	body, err := c.upload(context.Background(), http.MethodPost, "/api/admin/clients/c1/logo?light=false", pngFile(), 2<<20)
 	require.NoError(t, err)
 	assert.Empty(t, body)
 	assert.Equal(t, "POST", got.method)
-	assert.Equal(t, "/api/oidc/clients/c1/logo", got.path)
+	assert.Equal(t, "/api/admin/clients/c1/logo", got.path)
 	assert.Equal(t, "light=false", got.query)
 	assert.Equal(t, "test-token", got.key)
 	assert.Equal(t, "file", got.field)
@@ -66,7 +66,7 @@ func TestUpload_SendsOneMultipartFile(t *testing.T) {
 	// No content type means application/octet-stream.
 	file := pngFile()
 	file.ContentType = ""
-	_, err = c.upload(context.Background(), http.MethodPut, "/api/application-images/favicon", file, 0)
+	_, err = c.upload(context.Background(), http.MethodPut, "/api/application-assets/favicon", file, 0)
 	require.NoError(t, err)
 	assert.Equal(t, "application/octet-stream", got.partType)
 	assert.Equal(t, "PUT", got.method)
@@ -87,7 +87,7 @@ func TestUpload_NeverRetried(t *testing.T) {
 			c, err := NewClient(server.URL, "test-token", false, 30)
 			require.NoError(t, err)
 
-			_, err = c.upload(context.Background(), http.MethodPost, "/api/users/x/profile-picture", pngFile(), 0)
+			_, err = c.upload(context.Background(), http.MethodPost, "/api/admin/users/x/profile-picture", pngFile(), 0)
 			require.Error(t, err)
 			assert.Equal(t, int32(1), requests.Load())
 		})
@@ -175,7 +175,7 @@ func TestUpload_ErrorsAndRedaction(t *testing.T) {
 			assert.True(t, IsDefiniteRejection(err))
 		}},
 		"too large": {http.StatusRequestEntityTooLarge, `{"error":"%s","code":"file_too_large"}`, nil},
-		"client gone": {http.StatusNotFound, `{"error":"%s not found","code":"not_found","details":{"resource":"OIDC client"}}`, func(t *testing.T, err error) {
+		"client gone": {http.StatusNotFound, `{"error":"%s not found","code":"not_found","details":{"resource":"Client"}}`, func(t *testing.T, err error) {
 			assert.True(t, IsNotFound(err, ResourceOIDCClient))
 		}},
 		"rate limited": {http.StatusTooManyRequests, `{"error":"%s"}`, nil},
@@ -195,7 +195,7 @@ func TestUpload_ErrorsAndRedaction(t *testing.T) {
 
 			file := pngFile()
 			file.Content = marker
-			_, err = c.upload(ctx, http.MethodPost, "/api/oidc/clients/c1/logo", file, 0)
+			_, err = c.upload(ctx, http.MethodPost, "/api/admin/clients/c1/logo", file, 0)
 			require.Error(t, err)
 			for _, text := range []string{err.Error(), logs.String()} {
 				assert.NotContains(t, text, key)

@@ -93,7 +93,7 @@ func testAccClientLogoServer(clientID *string, wantLight, wantDark bool, darkCon
 // with (the logo endpoint is public; the body is not read).
 func testAccClientLogoServedType(clientID *string, light bool, want string) resource.TestCheckFunc {
 	return func(*terraform.State) error {
-		response, err := http.Get(fmt.Sprintf("%s/api/oidc/clients/%s/logo?light=%t&nocache=%s", os.Getenv("POCKETID_BASE_URL"), *clientID, light, acctest.RandString(12)))
+		response, err := http.Get(fmt.Sprintf("%s/api/clients/%s/logo?light=%t&nocache=%s", os.Getenv("POCKETID_BASE_URL"), *clientID, light, acctest.RandString(12)))
 		if err != nil {
 			return fmt.Errorf("reading the logo failed")
 		}

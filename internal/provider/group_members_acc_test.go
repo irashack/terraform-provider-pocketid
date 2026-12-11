@@ -23,11 +23,11 @@ func gmAccCreate(t *testing.T, collection string, body any) string {
 	var created struct {
 		ID string `json:"id"`
 	}
-	status, err := testAccAPI("POST", "/api/"+collection, body, &created)
+	status, err := testAccAPI("POST", "/api/admin/"+collection, body, &created)
 	if err != nil || status != http.StatusCreated || created.ID == "" {
 		t.Fatalf("creating in %s answered %d (%v)", collection, status, err)
 	}
-	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/"+collection+"/"+created.ID, nil, nil) })
+	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/admin/"+collection+"/"+created.ID, nil, nil) })
 	return created.ID
 }
 
@@ -44,7 +44,7 @@ func gmAccMembers(groupID string) ([]string, error) {
 			ID string `json:"id"`
 		} `json:"users"`
 	}
-	status, err := testAccAPI("GET", "/api/user-groups/"+groupID, nil, &group)
+	status, err := testAccAPI("GET", "/api/admin/user-groups/"+groupID, nil, &group)
 	if err != nil || status != http.StatusOK {
 		return nil, fmt.Errorf("reading the group answered %d", status)
 	}
@@ -114,7 +114,7 @@ func TestAccResourceGroupMembers_Lifecycle(t *testing.T) {
 			{
 				// Someone is added outside Terraform: the plan shows it.
 				PreConfig: func() {
-					if status, err := testAccAPI("PUT", "/api/user-groups/"+groupID+"/users", map[string]any{"userIds": []string{u1, u2, u3}}, nil); err != nil || status != http.StatusOK {
+					if status, err := testAccAPI("PUT", "/api/admin/user-groups/"+groupID+"/users", map[string]any{"userIds": []string{u1, u2, u3}}, nil); err != nil || status != http.StatusOK {
 						t.Fatalf("adding a member out of band answered %d", status)
 					}
 				},
@@ -193,7 +193,7 @@ func TestAccResourceGroupMembers_RefusesToRemoveMembersThePlanDidNotShow(t *test
 	name := acctest.RandomWithPrefix("tf-acc-gm")
 	groupID := gmAccCreate(t, "user-groups", map[string]string{"name": name, "friendlyName": name})
 	existing, wanted := gmAccUser(t, name+"a"), gmAccUser(t, name+"b")
-	if status, err := testAccAPI("PUT", "/api/user-groups/"+groupID+"/users", map[string]any{"userIds": []string{existing}}, nil); err != nil || status != http.StatusOK {
+	if status, err := testAccAPI("PUT", "/api/admin/user-groups/"+groupID+"/users", map[string]any{"userIds": []string{existing}}, nil); err != nil || status != http.StatusOK {
 		t.Fatalf("seeding a member answered %d", status)
 	}
 
@@ -246,7 +246,7 @@ func TestAccResourceGroupMembers_GroupDeletedOutsideTerraform(t *testing.T) {
 			{Config: gmAccConfig(groupID, u1), Check: gmAccCheckMembers(groupID, u1)},
 			{
 				PreConfig: func() {
-					if status, err := testAccAPI("DELETE", "/api/user-groups/"+groupID, nil, nil); err != nil || status != http.StatusNoContent {
+					if status, err := testAccAPI("DELETE", "/api/admin/user-groups/"+groupID, nil, nil); err != nil || status != http.StatusNoContent {
 						t.Fatalf("deleting the group answered %d", status)
 					}
 				},

@@ -54,9 +54,38 @@ func b2AccCreate(t *testing.T, collection string, body any) string {
 	var created struct {
 		ID string `json:"id"`
 	}
-	if status := b2AccAPI(t, "POST", "/api/"+collection, body, &created); status != http.StatusCreated || created.ID == "" {
+	if status := b2AccAPI(t, "POST", "/api/admin/"+collection, body, &created); status != http.StatusCreated || created.ID == "" {
 		t.Fatalf("creating in %s answered %d", collection, status)
 	}
-	t.Cleanup(func() { b2AccAPI(t, "DELETE", fmt.Sprintf("/api/%s/%s", collection, created.ID), nil, nil) })
+	t.Cleanup(func() { b2AccAPI(t, "DELETE", fmt.Sprintf("/api/admin/%s/%s", collection, created.ID), nil, nil) })
 	return created.ID
+}
+
+// testAccAllowTokenSignups lets the fixture create signup tokens: Pocket ID 3
+// refuses them while user signups are disabled, its default. The previous
+// setting is restored when the test ends.
+func testAccAllowTokenSignups(t *testing.T) {
+	t.Helper()
+	var config []struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	if status, err := b2AccAPI(t, "GET", "/api/admin/application-configuration", nil, &config), error(nil); err != nil || status != http.StatusOK {
+		t.Fatalf("reading the application configuration: HTTP %d %v", status, err)
+	}
+	previous := ""
+	for _, item := range config {
+		if item.Key == "allowUserSignups" {
+			previous = item.Value
+		}
+	}
+	if previous == "" {
+		t.Fatal("the application configuration does not name allowUserSignups")
+	}
+	if status, err := b2AccAPI(t, "PATCH", "/api/admin/application-configuration", map[string]string{"allowUserSignups": "withToken"}, nil), error(nil); err != nil || status != http.StatusOK {
+		t.Fatalf("allowing signups with a token: HTTP %d %v", status, err)
+	}
+	t.Cleanup(func() {
+		b2AccAPI(t, "PATCH", "/api/admin/application-configuration", map[string]string{"allowUserSignups": previous}, nil)
+	})
 }

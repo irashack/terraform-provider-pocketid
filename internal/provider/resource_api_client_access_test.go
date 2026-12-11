@@ -448,7 +448,7 @@ func TestAccAPIClientGrant_responseShape(t *testing.T) {
 
 	put := func(clientID string, grant client.APIClientGrant) map[string]string {
 		var raw map[string]json.RawMessage
-		status, err := testAccAPI("PUT", "/api/apis/"+api.ID+"/clients/"+clientID, grant, &raw)
+		status, err := testAccAPI("PUT", "/api/admin/apis/"+api.ID+"/clients/"+clientID, grant, &raw)
 		require.NoError(t, err)
 		require.Equal(t, 200, status)
 		return testAccGrantShape(t, raw)
@@ -486,7 +486,7 @@ func TestAccAPIClientGrant_responseShape(t *testing.T) {
 	_, err = c.SetAPIClientAccess(ctx, api.ID, confidential, client.APIClientGrant{UserDelegatedPermissionIDs: []string{readID}, ClientPermissionIDs: []string{}})
 	require.NoError(t, err)
 	var list []map[string]json.RawMessage
-	status, err := testAccAPI("GET", "/api/api-access/"+confidential+"/apis", nil, &list)
+	status, err := testAccAPI("GET", "/api/admin/api-access/"+confidential+"/apis", nil, &list)
 	require.NoError(t, err)
 	require.Equal(t, 200, status)
 	require.Len(t, list, 1)

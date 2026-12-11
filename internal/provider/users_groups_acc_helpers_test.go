@@ -12,7 +12,7 @@ import (
 
 // testAccDeleteOutsideTerraform deletes the object behind resourceName
 // through the API, as an administrator would in the web UI. apiPath is the
-// collection, such as "/api/users".
+// collection, such as "/api/admin/users".
 func testAccDeleteOutsideTerraform(resourceName, apiPath string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		rs, ok := s.RootModule().Resources[resourceName]

@@ -132,7 +132,7 @@ func TestClientUpdateRestrictsWithoutSigningOutAllowedUsers(t *testing.T) {
 	resp, after := runUpdate(t, r, prior, planned, configOf(planned))
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 	assert.Equal(t, []string{"member-b", "outsider"}, fake.signedOut, "member-a keeps access and is not signed out")
-	assert.Equal(t, []string{"PUT /api/oidc/clients/c1/allowed-user-groups", "PUT /api/oidc/clients/c1"}, fake.mutations())
+	assert.Equal(t, []string{"PUT /api/admin/clients/c1/allowed-user-groups", "PUT /api/admin/clients/c1"}, fake.mutations())
 	assert.True(t, fake.client.Restricted)
 	assert.Equal(t, []string{groupA}, fake.client.Allowed)
 	assert.True(t, after.IsGroupRestricted.ValueBool())
@@ -157,25 +157,25 @@ func TestClientUpdateGroupRestriction(t *testing.T) {
 		"change groups of a restricted client": {
 			restricted: true, allowed: []string{groupA}, priorGroups: stringSet(groupA), priorRestrict: types.BoolValue(true),
 			plannedGroups: stringSet(groupB), plannedRestrict: types.BoolValue(true), configRestrict: types.BoolNull(),
-			wantMutations:  []string{"PUT /api/oidc/clients/c1/allowed-user-groups", "PUT /api/oidc/clients/c1"},
+			wantMutations:  []string{"PUT /api/admin/clients/c1/allowed-user-groups", "PUT /api/admin/clients/c1"},
 			wantRestricted: true, wantAllowed: []string{groupB}, wantSignedOut: []string{"member-a", "outsider"},
 		},
 		"remove the groups: admits nobody": {
 			restricted: true, allowed: []string{groupA}, priorGroups: stringSet(groupA), priorRestrict: types.BoolValue(true),
 			plannedGroups: types.SetNull(types.StringType), plannedRestrict: types.BoolValue(true), configRestrict: types.BoolNull(),
-			wantMutations:  []string{"PUT /api/oidc/clients/c1/allowed-user-groups", "PUT /api/oidc/clients/c1"},
+			wantMutations:  []string{"PUT /api/admin/clients/c1/allowed-user-groups", "PUT /api/admin/clients/c1"},
 			wantRestricted: true, wantSignedOut: []string{"member-a", "member-b", "outsider"},
 		},
 		"open explicitly": {
 			restricted: true, allowed: []string{groupA}, priorGroups: stringSet(groupA), priorRestrict: types.BoolValue(true),
 			plannedGroups: types.SetNull(types.StringType), plannedRestrict: types.BoolValue(false), configRestrict: types.BoolValue(false),
-			wantMutations:  []string{"PUT /api/oidc/clients/c1"},
+			wantMutations:  []string{"PUT /api/admin/clients/c1"},
 			wantRestricted: false,
 		},
 		"unrelated change keeps groups": {
 			restricted: true, allowed: []string{groupA}, priorGroups: stringSet(groupA), priorRestrict: types.BoolValue(true),
 			plannedGroups: stringSet(groupA), plannedRestrict: types.BoolValue(true), configRestrict: types.BoolNull(),
-			wantMutations:  []string{"PUT /api/oidc/clients/c1"},
+			wantMutations:  []string{"PUT /api/admin/clients/c1"},
 			wantRestricted: true, wantAllowed: []string{groupA},
 		},
 		// State written before is_group_restricted, applied without a
@@ -186,13 +186,13 @@ func TestClientUpdateGroupRestriction(t *testing.T) {
 		"unrefreshed old state, groups removed": {
 			restricted: true, allowed: []string{groupA}, priorGroups: stringSet(groupA), priorRestrict: types.BoolNull(),
 			plannedGroups: types.SetNull(types.StringType), plannedRestrict: types.BoolUnknown(), configRestrict: types.BoolNull(),
-			wantMutations:  []string{"PUT /api/oidc/clients/c1/allowed-user-groups", "PUT /api/oidc/clients/c1"},
+			wantMutations:  []string{"PUT /api/admin/clients/c1/allowed-user-groups", "PUT /api/admin/clients/c1"},
 			wantRestricted: true, wantSignedOut: []string{"member-a", "member-b", "outsider"},
 		},
 		"an ID that names no group": {
 			restricted: true, allowed: []string{groupA}, priorGroups: stringSet(groupA), priorRestrict: types.BoolValue(true),
 			plannedGroups: stringSet(groupA, groupMissing), plannedRestrict: types.BoolValue(true), configRestrict: types.BoolNull(),
-			wantMutations:  []string{"PUT /api/oidc/clients/c1/allowed-user-groups"},
+			wantMutations:  []string{"PUT /api/admin/clients/c1/allowed-user-groups"},
 			wantRestricted: true, wantAllowed: []string{groupA}, wantSignedOut: []string{"member-b", "outsider"},
 			wantErr: groupMissing,
 		},
@@ -271,7 +271,7 @@ func TestClientCreateGroupRestriction(t *testing.T) {
 			if tc.wantErr {
 				require.True(t, resp.Diagnostics.HasError())
 				assert.Contains(t, resp.Diagnostics[len(resp.Diagnostics)-1].Detail(), groupMissing)
-				assert.Equal(t, 1, fake.called("DELETE /api/oidc/clients/"+generatedClientID), "rolled back")
+				assert.Equal(t, 1, fake.called("DELETE /api/admin/clients/"+generatedClientID), "rolled back")
 				assert.True(t, resp.State.Raw.IsNull())
 				return
 			}
@@ -312,7 +312,7 @@ func TestClientUpdateRestrictionNotApplied(t *testing.T) {
 	planned.ClientSecret, planned.ClientSecretID = types.StringUnknown(), types.StringUnknown()
 	resp, after := runUpdate(t, r, prior, planned, configOf(planned))
 	require.True(t, resp.Diagnostics.HasError())
-	assert.Zero(t, fake.called("POST /api/oidc/clients/c1/secrets"), "no further change")
+	assert.Zero(t, fake.called("POST /api/admin/clients/c1/secrets"), "no further change")
 	assert.False(t, after.IsGroupRestricted.ValueBool(), "state records what the server reports")
 	assert.False(t, after.GenerateSecret.ValueBool(), "the next plan generates the secret")
 	next := after

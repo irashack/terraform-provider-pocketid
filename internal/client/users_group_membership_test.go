@@ -24,14 +24,14 @@ func newGroupMembershipTestServer(t *testing.T, userID string, initialGroups []s
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/users/"+userID:
+		case r.Method == http.MethodGet && r.URL.Path == "/api/admin/users/"+userID:
 			groups := make([]client.UserGroup, 0, len(current))
 			for _, id := range current {
 				groups = append(groups, client.UserGroup{ID: id})
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(usersGroupsFakeUser(userID, groups))
-		case r.Method == http.MethodPut && r.URL.Path == "/api/users/"+userID+"/user-groups":
+		case r.Method == http.MethodPut && r.URL.Path == "/api/admin/users/"+userID+"/user-groups":
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			puts = append(puts, req)

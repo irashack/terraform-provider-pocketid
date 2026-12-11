@@ -56,10 +56,8 @@ func TestAccResourceScimServiceProvider_basic(t *testing.T) {
 					}
 					return rs.Primary.Attributes["client_id"], nil
 				},
-				// The token is returned by the API on read, so it round-trips
-				// and is verified against the imported state. It is compared
-				// in ImportStateCheck, not by ImportStateVerify, whose
-				// difference output would print it.
+				// Pocket ID 3 never returns the token, so the imported state
+				// has none; the next apply sends the configured one again.
 				// pocket-id returns created_at with nanosecond precision on
 				// create but truncated to seconds on GET, so it cannot be
 				// verified byte-for-byte after import.
@@ -68,7 +66,10 @@ func TestAccResourceScimServiceProvider_basic(t *testing.T) {
 					if len(states) != 1 {
 						return fmt.Errorf("expected one imported state, got %d", len(states))
 					}
-					return testAccSameError("the imported token", token, states[0].Attributes["token"])
+					if value, ok := states[0].Attributes["token"]; ok && value != "" {
+						return fmt.Errorf("the imported state holds a token")
+					}
+					return nil
 				},
 			},
 			// Update and Read testing.
@@ -114,16 +115,17 @@ resource "pocketid_scim_service_provider" "test" {
 }
 
 // scimServerView is what the fixture's Pocket ID holds for a client's SCIM
-// service provider; the token is the decrypted value the server returns.
+// service provider. Pocket ID 3 never returns the token, only whether it
+// holds one.
 type scimServerView struct {
 	ID       string `json:"id"`
 	Endpoint string `json:"endpoint"`
-	Token    string `json:"token"`
+	HasToken bool   `json:"hasToken"`
 }
 
 func testAccScimServerView(clientID string) (scimServerView, error) {
 	var view scimServerView
-	status, err := testAccAPI("GET", "/api/oidc/clients/"+clientID+"/scim-service-provider", nil, &view)
+	status, err := testAccAPI("GET", "/api/admin/clients/"+clientID+"/scim-service-provider", nil, &view)
 	if err != nil {
 		return view, err
 	}
@@ -139,13 +141,14 @@ func testAccScimPutOutside(t *testing.T, clientID, endpoint, token string) {
 	t.Helper()
 	view, err := testAccScimServerView(clientID)
 	require.NoError(t, err)
-	status, err := testAccAPI("PUT", "/api/scim/service-provider/"+view.ID,
-		map[string]string{"endpoint": endpoint, "token": token, "oidcClientId": clientID}, nil)
+	status, err := testAccAPI("PUT", "/api/admin/scim/service-provider/"+view.ID,
+		map[string]string{"endpoint": endpoint, "token": token, "clientId": clientID}, nil)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status)
 }
 
-// testAccScimCheckServerToken compares the token the server holds with want.
+// testAccScimCheckServerToken checks that the server holds a token exactly
+// when want is not empty: Pocket ID 3 never returns the token itself.
 func testAccScimCheckServerToken(resourceName, want string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		rs, ok := s.RootModule().Resources[resourceName]
@@ -156,8 +159,8 @@ func testAccScimCheckServerToken(resourceName, want string) resource.TestCheckFu
 		if err != nil {
 			return err
 		}
-		if view.Token != want {
-			return fmt.Errorf("the server holds a different token than expected (lengths %d and %d)", len(view.Token), len(want))
+		if view.HasToken != (want != "") {
+			return fmt.Errorf("the server holds a token: %t, want %t", view.HasToken, want != "")
 		}
 		return nil
 	}
@@ -217,11 +220,11 @@ func TestAccResourceScimServiceProvider_tokenClearedOutsideTerraform(t *testing.
 				),
 			},
 			{
-				// A token changed outside Terraform is drift as well.
-				PreConfig:          func() { testAccScimPutOutside(t, clientID, endpoint, "changed-outside") },
-				Config:             config,
-				PlanOnly:           true,
-				ExpectNonEmptyPlan: true,
+				// Pocket ID 3 never returns the token, so one changed outside
+				// Terraform is not detected (documented).
+				PreConfig: func() { testAccScimPutOutside(t, clientID, endpoint, "changed-outside") },
+				Config:    config,
+				PlanOnly:  true,
 			},
 		},
 	})
@@ -288,7 +291,7 @@ func TestAccResourceScimServiceProvider_deletedOutsideTerraform(t *testing.T) {
 			},
 			{
 				PreConfig: func() {
-					status, err := testAccAPI("DELETE", "/api/scim/service-provider/"+firstID, nil, nil)
+					status, err := testAccAPI("DELETE", "/api/admin/scim/service-provider/"+firstID, nil, nil)
 					require.NoError(t, err)
 					require.Equal(t, http.StatusNoContent, status)
 				},
@@ -577,13 +580,13 @@ func TestAccResourceScimServiceProvider_writeOnlyImportBlockPlansNoOp(t *testing
 	})
 }
 
-// The ordinary form, for a configuration that uses token: the refresh stores
-// the token Pocket ID holds, which equals the configured one, so the import
-// plan is a no-op as well.
+// The ordinary form: a provider without a token imports to a no-op plan.
+// (With a token, Pocket ID 3 never returns it, so the first apply after an
+// import sends the configured one again.)
 func TestAccResourceScimServiceProvider_plainImportBlockPlansNoOp(t *testing.T) {
 	resourceName := "pocketid_scim_service_provider.test"
 	clientName := acctest.RandomWithPrefix("tf-acc-scim-import-block")
-	config := testAccResourceScimServiceProviderConfig_basic(clientName, "https://scim.example.com/v2", "plain-import-token")
+	config := testAccResourceScimServiceProviderConfig_tokenLine(clientName, "https://scim.example.com/v2", "")
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },

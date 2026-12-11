@@ -68,7 +68,7 @@ func (s *pendingMembershipServer) start(t *testing.T) *client.Client {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": unresolvedMembershipUser, "username": "fixture", "userGroups": groups})
 		}
 		switch r.Method + " " + r.URL.Path {
-		case "GET /api/users/" + unresolvedMembershipUser:
+		case "GET /api/admin/users/" + unresolvedMembershipUser:
 			switch {
 			case s.getStatus != 0:
 				w.WriteHeader(s.getStatus)
@@ -77,7 +77,7 @@ func (s *pendingMembershipServer) start(t *testing.T) *client.Client {
 			default:
 				user()
 			}
-		case "PUT /api/users/" + unresolvedMembershipUser + "/user-groups":
+		case "PUT /api/admin/users/" + unresolvedMembershipUser + "/user-groups":
 			s.puts++
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))

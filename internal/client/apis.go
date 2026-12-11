@@ -12,7 +12,7 @@ import (
 )
 
 // API is a protected resource (an OAuth 2.0 resource server, RFC 8707) that
-// Pocket ID issues access tokens for: GET /api/apis/{id} (api.apiResponseDto,
+// Pocket ID issues access tokens for: GET /api/admin/apis/{id} (api.apiResponseDto,
 // unchanged from v2.14.0 to v2.17.0).
 //
 // Resource is the identifier clients send as the resource parameter and that
@@ -43,19 +43,19 @@ type APIPermission struct {
 	AllowedForCIMDClients bool    `json:"allowedForCimdClients"`
 }
 
-// APICreateRequest is the body of POST /api/apis.
+// APICreateRequest is the body of POST /api/admin/apis.
 type APICreateRequest struct {
 	Name     string `json:"name"`
 	Resource string `json:"resource"`
 }
 
-// APIUpdateRequest is the body of PUT /api/apis/{id}. The resource identifier
+// APIUpdateRequest is the body of PUT /api/admin/apis/{id}. The resource identifier
 // cannot be changed.
 type APIUpdateRequest struct {
 	Name string `json:"name"`
 }
 
-// APIPermissionInput is one permission in PUT /api/apis/{id}/permissions.
+// APIPermissionInput is one permission in PUT /api/admin/apis/{id}/permissions.
 // Description is always sent: an omitted or null description clears it.
 type APIPermissionInput struct {
 	Key         string  `json:"key"`
@@ -90,7 +90,7 @@ func (g APIClientGrant) IsEmpty() bool {
 	return !g.UserDelegatedAccess && !g.ClientAccess && len(g.UserDelegatedPermissionIDs) == 0 && len(g.ClientPermissionIDs) == 0
 }
 
-// ClientAPIGrant is one entry of GET /api/api-access/{clientId}/apis
+// ClientAPIGrant is one entry of GET /api/admin/api-access/{clientId}/apis
 // (api.clientApiGrantDto): an API the client may reach, the grants written for
 // the client, and what it receives through the API's CIMD opt-in. The CIMD
 // fields are not a grant to this client; they are managed on the API.
@@ -108,7 +108,7 @@ const apiKind = "API"
 // CreateAPI creates an API. Only the name and resource identifier are
 // accepted here; permissions and CIMD access are separate requests.
 func (c *Client) CreateAPI(ctx context.Context, req *APICreateRequest) (*API, error) {
-	body, err := c.doRequest(ctx, "POST", "/api/apis", req)
+	body, err := c.doRequest(ctx, "POST", "/api/admin/apis", req)
 	if errors.Is(err, ErrResultUnread) {
 		return nil, fmt.Errorf("API creation returned an unusable response; the API may exist: inspect before recovery: %w", err)
 	}
@@ -254,7 +254,7 @@ func (c *Client) GetAPI(ctx context.Context, id string) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/apis/"+segment, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/apis/"+segment, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +267,7 @@ func (c *Client) UpdateAPI(ctx context.Context, id string, req *APIUpdateRequest
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/apis/"+segment, req)
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/apis/"+segment, req)
 	if err != nil {
 		return nil, err
 	}
@@ -281,15 +281,15 @@ func (c *Client) DeleteAPI(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.doRequest(ctx, "DELETE", "/api/apis/"+segment, nil)
+	_, err = c.doRequest(ctx, "DELETE", "/api/admin/apis/"+segment, nil)
 	return err
 }
 
-// ListAPIs returns every API, following all pages of GET /api/apis (see
+// ListAPIs returns every API, following all pages of GET /api/admin/apis (see
 // listAll). The identifiers of every entry are checked (apiCheckResponse); an
 // entry that fails fails the list, and no value of it is quoted.
 func (c *Client) ListAPIs(ctx context.Context) ([]API, error) {
-	apis, err := listAll(ctx, c, "APIs", "/api/apis", nil, func(api API) string { return api.ID })
+	apis, err := listAll(ctx, c, "APIs", "/api/admin/apis", nil, func(api API) string { return api.ID })
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +315,7 @@ func (c *Client) UpdateAPIPermissions(ctx context.Context, id string, permission
 	if permissions == nil {
 		permissions = []APIPermissionInput{}
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/apis/"+segment+"/permissions", apiPermissionsUpdateRequest{Permissions: permissions})
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/apis/"+segment+"/permissions", apiPermissionsUpdateRequest{Permissions: permissions})
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +335,7 @@ func (c *Client) UpdateAPICIMDAccess(ctx context.Context, id string, enabled boo
 	if permissionIDs == nil {
 		permissionIDs = []string{}
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/apis/"+segment+"/cimd-access", apiCIMDAccessRequest{Enabled: enabled, PermissionIDs: permissionIDs})
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/apis/"+segment+"/cimd-access", apiCIMDAccessRequest{Enabled: enabled, PermissionIDs: permissionIDs})
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +402,7 @@ func (c *Client) RemoveAPIClientAccess(ctx context.Context, apiID, clientID stri
 }
 
 // ListClientAPIGrants returns every API the client may reach, with its grants
-// (GET /api/api-access/{clientId}/apis; one unpaginated list). A missing
+// (GET /api/admin/api-access/{clientId}/apis; one unpaginated list). A missing
 // client is reported as IsNotFound(err, ResourceOIDCClient). An answer that is
 // not a list, or whose entries lack the API or the grant fields, is an error
 // wrapping ErrIncompleteGrantResponse, never an empty or missing grant.
@@ -411,7 +411,7 @@ func (c *Client) ListClientAPIGrants(ctx context.Context, clientID string) ([]Cl
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/api-access/"+segment+"/apis", nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/api-access/"+segment+"/apis", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -419,7 +419,7 @@ func (c *Client) ListClientAPIGrants(ctx context.Context, clientID string) ([]Cl
 }
 
 // IsOIDCClientPublic reports whether the OIDC client is public, reading only
-// that field of GET /api/oidc/clients/{id}: a grant on a public client loses
+// that field of GET /api/admin/clients/{id}: a grant on a public client loses
 // its client access without an error, so the caller checks first. The client
 // being missing is reported as IsNotFound(err, ResourceOIDCClient). An answer
 // that is not an object with a boolean isPublic is an error with fixed text
@@ -430,7 +430,7 @@ func (c *Client) IsOIDCClientPublic(ctx context.Context, clientID string) (bool,
 	if err != nil {
 		return false, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/oidc/clients/"+segment, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/clients/"+segment, nil)
 	if err != nil {
 		return false, err
 	}
@@ -471,7 +471,7 @@ func (c *Client) apiClientPath(apiID, clientID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "/api/apis/" + api + "/clients/" + client, nil
+	return "/api/admin/apis/" + api + "/clients/" + client, nil
 }
 
 // ErrIncompleteGrantResponse marks a successful response that does not
@@ -534,7 +534,7 @@ func grantFromFields(fields map[string]json.RawMessage) (APIClientGrant, bool) {
 	return g, ok[0] && ok[1] && ok[2] && ok[3]
 }
 
-// decodeAPIClientGrant decodes the answer to PUT /api/apis/{id}/clients/{id}
+// decodeAPIClientGrant decodes the answer to PUT /api/admin/apis/{id}/clients/{id}
 // (api.apiClientGrantDto). Anything that is not an object with all four grant
 // fields is an error.
 func decodeAPIClientGrant(body []byte) (APIClientGrant, error) {
@@ -549,7 +549,7 @@ func decodeAPIClientGrant(body []byte) (APIClientGrant, error) {
 	return grant, nil
 }
 
-// decodeClientAPIGrants decodes the answer to GET /api/api-access/{clientId}/apis
+// decodeClientAPIGrants decodes the answer to GET /api/admin/api-access/{clientId}/apis
 // (a list of api.clientApiGrantDto, [] when there are none). Every entry must
 // name its API and carry the four grant fields; one that does not fails the
 // whole read, because it may be the entry that was looked for. Every

@@ -85,7 +85,7 @@ func TestClient_GetUserGroupDetail_RequiresACompleteRecordOfTheGroupAsked(t *tes
 	const asked = "22222222-2222-4222-8222-222222222222"
 	const other = "33333333-3333-4333-8333-333333333333"
 	full := func(id string) map[string]any {
-		return map[string]any{"id": id, "name": "g", "customClaims": nil, "users": nil, "allowedOidcClients": nil}
+		return map[string]any{"id": id, "name": "g", "customClaims": nil, "users": nil, "allowedClients": nil}
 	}
 	without := func(key string) map[string]any {
 		m := full(asked)
@@ -100,11 +100,11 @@ func TestClient_GetUserGroupDetail_RequiresACompleteRecordOfTheGroupAsked(t *tes
 		"an empty object":     "{}",
 		"an array":            "[]",
 		"no users":            encode(without("users")),
-		"no allowed clients":  encode(without("allowedOidcClients")),
+		"no allowed clients":  encode(without("allowedClients")),
 		"no claims":           encode(without("customClaims")),
 		"no id":               encode(without("id")),
 		"another group":       encode(full(other)),
-		"users is not a list": `{"id":"` + asked + `","customClaims":null,"users":"x","allowedOidcClients":null}`,
+		"users is not a list": `{"id":"` + asked + `","customClaims":null,"users":"x","allowedClients":null}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := groupRelationsClient(t, body)
@@ -122,7 +122,7 @@ func TestClient_GetUserGroupDetail_RequiresACompleteRecordOfTheGroupAsked(t *tes
 	assert.Empty(t, detail.MemberIDs)
 	assert.Empty(t, detail.AllowedClientIDs)
 
-	c = groupRelationsClient(t, `{"id":"`+asked+`","customClaims":[],"users":[{"id":"dddddddd-0000-4000-8000-000000000001"},{"id":"dddddddd-0000-4000-8000-000000000001"},{"id":"dddddddd-0000-4000-8000-000000000002"}],"allowedOidcClients":[]}`)
+	c = groupRelationsClient(t, `{"id":"`+asked+`","customClaims":[],"users":[{"id":"dddddddd-0000-4000-8000-000000000001"},{"id":"dddddddd-0000-4000-8000-000000000001"},{"id":"dddddddd-0000-4000-8000-000000000002"}],"allowedClients":[]}`)
 	detail, err = c.GetUserGroupDetail(context.Background(), asked)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"dddddddd-0000-4000-8000-000000000001", "dddddddd-0000-4000-8000-000000000002"}, detail.MemberIDs, "a repeated ID counts once")

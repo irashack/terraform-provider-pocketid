@@ -81,7 +81,7 @@ func secretPrefixOf(value string) string {
 }
 
 // ClientSecretMetadata describes one secret of an OIDC client, without its
-// value, as GET /api/oidc/clients/{id}/secrets lists it (OidcClientSecretDto,
+// value, as GET /api/admin/clients/{id}/secrets lists it (OidcClientSecretDto,
 // Pocket ID 2.14.0+, unchanged to 2.17.0).
 type ClientSecretMetadata struct {
 	ID string `json:"id"`
@@ -172,7 +172,7 @@ func (c *Client) GenerateClientSecret(ctx context.Context, clientID string, opts
 		return nil, fmt.Errorf("a chosen secret value or an expiry requires Pocket ID %s or later; no secret was created", clientSecretsMinVersion)
 	}
 
-	endpoint := "/api/oidc/clients/" + id + "/secret"
+	endpoint := "/api/admin/clients/" + id + "/secret"
 	if multiple {
 		endpoint += "s"
 	}
@@ -203,7 +203,7 @@ func (c *Client) GenerateClientSecret(ctx context.Context, clientID string, opts
 }
 
 // CreateClientSecret adds one secret to an OIDC client through
-// POST /api/oidc/clients/{id}/secrets (Pocket ID 2.14.0+) and returns it
+// POST /api/admin/clients/{id}/secrets (Pocket ID 2.14.0+) and returns it
 // with its value. opts may be nil: the server then generates the value (32
 // alphanumerics) and the secret never expires.
 //
@@ -229,7 +229,7 @@ func (c *Client) CreateClientSecret(ctx context.Context, clientID string, opts *
 	if err != nil {
 		return nil, err
 	}
-	response, err := c.doRequest(ctx, "POST", "/api/oidc/clients/"+id+"/secrets", body)
+	response, err := c.doRequest(ctx, "POST", "/api/admin/clients/"+id+"/secrets", body)
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +320,7 @@ func (c *Client) ListClientSecrets(ctx context.Context, clientID string) ([]Clie
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/oidc/clients/"+id+"/secrets", nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/clients/"+id+"/secrets", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +389,7 @@ func (c *Client) DeleteClientSecret(ctx context.Context, clientID, secretID stri
 	if err != nil {
 		return err
 	}
-	_, err = c.doRequest(ctx, "DELETE", "/api/oidc/clients/"+id+"/secrets/"+secret, nil)
+	_, err = c.doRequest(ctx, "DELETE", "/api/admin/clients/"+id+"/secrets/"+secret, nil)
 	return err
 }
 

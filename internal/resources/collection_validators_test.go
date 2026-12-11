@@ -56,7 +56,7 @@ func TestCollectionValidatorsNameNoElement(t *testing.T) {
 	t.Run("custom claims: valid", func(t *testing.T) {
 		resp := &validator.MapResponse{}
 		customClaimsValidator{}.ValidateMap(ctx, validator.MapRequest{Path: root, ConfigValue: types.MapValueMust(types.StringType, map[string]attr.Value{
-			"department": types.StringValue("x"), "Email": types.StringValue("case differs from the reserved name"),
+			"department": types.StringValue("x"), "Department": types.StringValue("not reserved in any case"),
 		})}, resp)
 		assert.False(t, resp.Diagnostics.HasError())
 	})

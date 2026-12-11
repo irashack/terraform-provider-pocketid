@@ -32,7 +32,7 @@ const fullClientJSON = `{"id":"c1","name":"App","description":"An app","hasLogo"
 
 func TestClientDataSourceReadsEveryField(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/oidc/clients/c1", r.URL.Path)
+		require.Equal(t, "/api/admin/clients/c1", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, fullClientJSON)
 	}))

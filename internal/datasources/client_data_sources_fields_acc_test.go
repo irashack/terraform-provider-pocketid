@@ -32,7 +32,7 @@ func testAccUploadDarkLogo(id string) error {
 	}
 	_, _ = part.Write(image)
 	_ = form.Close()
-	req, err := http.NewRequest("POST", os.Getenv("POCKETID_BASE_URL")+"/api/oidc/clients/"+id+"/logo?light=false", &body)
+	req, err := http.NewRequest("POST", os.Getenv("POCKETID_BASE_URL")+"/api/admin/clients/"+id+"/logo?light=false", &body)
 	if err != nil {
 		return err
 	}
@@ -63,7 +63,9 @@ resource "pocketid_group" "a" {
 
 resource "pocketid_client" "test" {
   name                           = %[1]q
-  description                    = "described"
+  notes                          = "described"
+  token_signing_alg              = "ES256"
+  device_code_enabled            = false
   callback_urls                  = ["https://example.invalid/callback"]
   skip_consent                   = true
   access_token_duration_minutes  = 30
@@ -120,7 +122,11 @@ data "pocketid_clients" "all" {
 			{
 				Config: resources + dataSources,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(ds, "description", "described"),
+					resource.TestCheckResourceAttr(ds, "notes", "described"),
+					resource.TestCheckResourceAttr(ds, "description", ""),
+					resource.TestCheckResourceAttr(ds, "token_signing_alg", "ES256"),
+					resource.TestCheckResourceAttr(ds, "device_code_enabled", "false"),
+					resource.TestCheckResourceAttr(ds, "disabled", "false"),
 					resource.TestCheckResourceAttr(ds, "skip_consent", "true"),
 					resource.TestCheckResourceAttr(ds, "access_token_duration_minutes", "30"),
 					resource.TestCheckResourceAttr(ds, "refresh_token_duration_minutes", "600"),
@@ -137,7 +143,7 @@ data "pocketid_clients" "all" {
 					resource.TestCheckResourceAttr(ds, "federated_identities.0.subject", "workload"),
 					resource.TestCheckResourceAttr(ds, "federated_identities.0.replay_protection", "true"),
 					checkSecret,
-					testAccCheckListedClient("pocketid_client.test", "description", "described"),
+					testAccCheckListedClient("pocketid_client.test", "notes", "described"),
 					testAccCheckListedClient("pocketid_client.test", "is_group_restricted", "true"),
 					testAccCheckListedClient("pocketid_client.test", "has_dark_logo", "true"),
 					testAccCheckListedClient("pocketid_client.test", "client_type", "standard"),

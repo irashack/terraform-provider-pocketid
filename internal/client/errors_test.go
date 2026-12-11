@@ -21,14 +21,14 @@ func TestIsOIDCClientNotFound(t *testing.T) {
 		body   string
 		want   bool
 	}{
-		"structured client not found": {404, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"},"request_id":"r"}`, true},
+		"structured client not found": {404, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"},"request_id":"r"}`, true},
 		"bare 404":                    {404, ``, false},
 		"proxy page":                  {404, `<html><body>Not Found</body></html>`, false},
 		"missing route":               {404, `{"error":"API endpoint not found"}`, false},
 		"another resource":            {404, `{"error":"Client secret not found","code":"not_found","details":{"resource":"Client secret"}}`, false},
 		"no resource detail":          {404, `{"error":"not found","code":"not_found"}`, false},
 		"user not found":              {404, `{"error":"User not found","code":"user_not_found"}`, false},
-		"wrong status":                {400, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`, false},
+		"wrong status":                {400, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +109,7 @@ func TestIsNotFound(t *testing.T) {
 }
 
 func TestIsNotFoundRejectsEverythingElse(t *testing.T) {
-	structuredClient := `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"},"request_id":"r"}`
+	structuredClient := `{"error":"Client not found","code":"not_found","details":{"resource":"Client"},"request_id":"r"}`
 	for name, tc := range map[string]struct {
 		status int
 		body   string
@@ -118,14 +118,14 @@ func TestIsNotFoundRejectsEverythingElse(t *testing.T) {
 		"empty 404":                 {404, ``},
 		"proxy page":                {404, `<html><body>404 Not Found</body></html>`},
 		"plain text":                {404, `404 page not found`},
-		"JSON without code":         {404, `{"error":"OIDC client not found"}`},
+		"JSON without code":         {404, `{"error":"Client not found"}`},
 		"not_found without details": {404, `{"error":"not found","code":"not_found"}`},
 		"resource not a string":     {404, `{"code":"not_found","details":{"resource":["OIDC client"]}}`},
 		"resource case differs":     {404, `{"code":"not_found","details":{"resource":"oidc client"}}`},
 		"structured but 400":        {400, structuredClient},
 		"structured but 410":        {410, structuredClient},
 		"structured but 500":        {500, structuredClient},
-		"code not Pocket ID's form": {404, `{"code":"NOT_FOUND","details":{"resource":"OIDC client"}}`},
+		"code not Pocket ID's form": {404, `{"code":"NOT_FOUND","details":{"resource":"Client"}}`},
 		"validation error":          {400, `{"error":"Request validation failed","code":"validation_failed","details":{"fields":[{"field":"name","code":"required","message":"is required"}]}}`},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -164,10 +164,10 @@ func TestHTTPErrorCarriesCodeAndResource(t *testing.T) {
 
 	// A code or resource that does not look like Pocket ID's is dropped, so
 	// nothing a server reflects into them is kept.
-	err = errorFor(t, 404, `{"code":"not_found","details":{"resource":"OIDC client\" secret-value-0123456789"}}`)
+	err = errorFor(t, 404, `{"code":"not_found","details":{"resource":"Client\" secret-value-0123456789"}}`)
 	require.ErrorAs(t, err, &status)
 	assert.Empty(t, status.Resource)
-	err = errorFor(t, 404, `{"code":"secret-value-0123456789","details":{"resource":"OIDC client"}}`)
+	err = errorFor(t, 404, `{"code":"secret-value-0123456789","details":{"resource":"Client"}}`)
 	require.ErrorAs(t, err, &status)
 	assert.Empty(t, status.Code)
 	assert.Empty(t, status.Resource)

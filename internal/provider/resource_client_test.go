@@ -458,7 +458,7 @@ resource "pocketid_client" "test" {
 							PAR bool `json:"requiresPushedAuthorizationRequests"`
 						}
 						id := s.RootModule().Resources["pocketid_client.test"].Primary.ID
-						if status, err := testAccAPI("GET", "/api/oidc/clients/"+id, nil, &got); err != nil || status != http.StatusOK || !got.PAR {
+						if status, err := testAccAPI("GET", "/api/admin/clients/"+id, nil, &got); err != nil || status != http.StatusOK || !got.PAR {
 							return fmt.Errorf("the server did not store PAR for the public client (HTTP %d, %v)", status, err)
 						}
 						return nil
@@ -511,7 +511,7 @@ func TestAccResourceClient_secretContinuity(t *testing.T) {
 		}
 		// The plural secrets API exists from Pocket ID 2.14.0 onward.
 		if testAccServerAtLeast(t, "2.14.0") {
-			req, _ := http.NewRequest("GET", os.Getenv("POCKETID_BASE_URL")+"/api/oidc/clients/"+id+"/secrets", nil)
+			req, _ := http.NewRequest("GET", os.Getenv("POCKETID_BASE_URL")+"/api/admin/clients/"+id+"/secrets", nil)
 			req.Header.Set("X-API-KEY", os.Getenv("POCKETID_API_TOKEN"))
 			response, err := http.DefaultClient.Do(req)
 			if err != nil {

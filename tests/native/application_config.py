@@ -45,7 +45,7 @@ os.umask(0o077)
 
 
 def api(method, config=None):
-    path = "/api/application-configuration" + ("/all" if method == "GET" else "")
+    path = "/api/admin/application-configuration"
     request = urllib.request.Request(base + path, method=method,
         headers={"X-API-KEY": os.environ["POCKETID_API_TOKEN"], "Content-Type": "application/json"},
         data=json.dumps(config).encode() if config is not None else None)

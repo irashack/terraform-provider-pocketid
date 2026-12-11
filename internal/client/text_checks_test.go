@@ -109,7 +109,7 @@ func TestClient_ResponsesCarryingTheKeyAreRefused(t *testing.T) {
 				_, err := c.ListAllUsers(ctx, "")
 				return err
 			}, false},
-			"a group's friendly name": {`{"id":"` + textGroup + `","name":"g","friendlyName":"` + form.key + `","customClaims":[],"users":[],"allowedOidcClients":[]}`, func(c *client.Client) error {
+			"a group's friendly name": {`{"id":"` + textGroup + `","name":"g","friendlyName":"` + form.key + `","customClaims":[],"users":[],"allowedClients":[]}`, func(c *client.Client) error {
 				_, err := c.GetUserGroupDetail(ctx, textGroup)
 				return err
 			}, false},
@@ -157,8 +157,8 @@ func TestClient_ResponsesCarryingTheKeyAreRefused(t *testing.T) {
 				_, err := c.GetClientScimServiceProvider(ctx, "app")
 				return err
 			}, false},
-			"a SCIM endpoint, on update": {`{"id":"` + textSCIM + `","endpoint":"https://scim.example.com/` + form.key + `","oidcClient":{"id":""}}`, func(c *client.Client) error {
-				_, err := c.UpdateScimServiceProvider(ctx, textSCIM, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", OidcClientID: "app"})
+			"a SCIM endpoint, on update": {`{"id":"` + textSCIM + `","endpoint":"https://scim.example.com/` + form.key + `"}`, func(c *client.Client) error {
+				_, err := c.UpdateScimServiceProvider(ctx, textSCIM, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", ClientID: "app"})
 				return err
 			}, true},
 			"an application setting": {`[{"key":"appName","value":"` + form.key + `"}]`, func(c *client.Client) error {
@@ -247,12 +247,7 @@ func TestClient_NumericKey(t *testing.T) {
 // state and are never shown, so they are not refused for containing the key.
 func TestClient_SecretValuesAreNotChecked(t *testing.T) {
 	ctx := context.Background()
-	c, _ := textServer(t, `{"id":"`+textSCIM+`","endpoint":"https://scim.example.com","token":"`+textKey+`"}`)
-	provider, err := c.GetClientScimServiceProvider(ctx, "app")
-	require.NoError(t, err)
-	assert.Equal(t, textKey, provider.Token)
-
-	c, _ = textServer(t, `[{"key":"smtpPassword","value":"`+textKey+`"},{"key":"ldapBindPassword","value":"`+textKey+`"},{"key":"appName","value":"Fixture"}]`)
+	c, _ := textServer(t, `[{"key":"smtpPassword","value":"`+textKey+`"},{"key":"ldapBindPassword","value":"`+textKey+`"},{"key":"appName","value":"Fixture"}]`)
 	cfg, err := c.GetApplicationConfig(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, textKey, cfg.SmtpPassword)
@@ -315,8 +310,8 @@ func TestClient_CreateKeepsTheIdentityOfAnUnusableAnswer(t *testing.T) {
 		assert.Equal(t, client.SignupToken{ID: textUser, Token: "live-token"}, *token)
 	})
 	t.Run("SCIM service provider: nothing", func(t *testing.T) {
-		c, _ := textServer(t, `{"id":"`+textSCIM+`","endpoint":"https://scim.example.com/`+textKey+`","oidcClient":{"id":""}}`)
-		provider, err := c.CreateScimServiceProvider(ctx, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", OidcClientID: "app"})
+		c, _ := textServer(t, `{"id":"`+textSCIM+`","endpoint":"https://scim.example.com/`+textKey+`"}`)
+		provider, err := c.CreateScimServiceProvider(ctx, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", ClientID: "app"})
 		check(t, err)
 		assert.Nil(t, provider)
 	})
@@ -360,7 +355,7 @@ func TestClient_RequestsCarryingTheKeyAreNotSent(t *testing.T) {
 			return err
 		},
 		"a SCIM endpoint": func(c *client.Client) error {
-			_, err := c.CreateScimServiceProvider(ctx, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com/" + textKey, OidcClientID: "app"})
+			_, err := c.CreateScimServiceProvider(ctx, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com/" + textKey, ClientID: "app"})
 			return err
 		},
 		"a one-time token's ttl": func(c *client.Client) error {
@@ -399,9 +394,9 @@ func TestClient_RequestsCarryingTheKeyAreNotSent(t *testing.T) {
 		body, _ := io.ReadAll(r.Body)
 		sent = append(sent, string(body))
 		switch r.URL.Path {
-		case "/api/scim/service-provider/" + textSCIM:
-			_, _ = fmt.Fprint(w, `{"id":"`+textSCIM+`","endpoint":"https://scim.example.com","oidcClient":{"id":""}}`)
-		case "/api/application-configuration":
+		case "/api/admin/scim/service-provider/" + textSCIM:
+			_, _ = fmt.Fprint(w, `{"id":"`+textSCIM+`","endpoint":"https://scim.example.com"}`)
+		case "/api/admin/application-configuration":
 			_, _ = fmt.Fprint(w, `[{"key":"appName","value":"Fixture"}]`)
 		default:
 			_, _ = fmt.Fprint(w, `{"id":"`+textSecret+`","prefix":"`+textKey[:4]+`","createdAt":"2026-10-02T10:00:00Z","isActive":true,"secret":"`+textKey+`"}`)
@@ -410,7 +405,8 @@ func TestClient_RequestsCarryingTheKeyAreNotSent(t *testing.T) {
 	defer server.Close()
 	c, err := client.NewClient(server.URL, textKey, false, 5)
 	require.NoError(t, err)
-	_, err = c.UpdateScimServiceProvider(ctx, textSCIM, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", Token: textKey, OidcClientID: "app"})
+	secretKey := textKey
+	_, err = c.UpdateScimServiceProvider(ctx, textSCIM, &client.ScimServiceProviderCreateRequest{Endpoint: "https://scim.example.com", Token: &secretKey, ClientID: "app"})
 	require.NoError(t, err)
 	_, err = c.UpdateApplicationConfig(ctx, &client.ApplicationConfig{AppName: "Fixture", SmtpPassword: textKey, LdapBindPassword: textKey})
 	require.NoError(t, err)

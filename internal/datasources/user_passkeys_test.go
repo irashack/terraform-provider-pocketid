@@ -26,7 +26,7 @@ func b2PasskeyJSON(id, name, created string) map[string]any {
 func b2ReadPasskeys(t *testing.T, items []any) (rows []map[string]any, fake *b2Fake) {
 	t.Helper()
 	fake = newB2Fake(t)
-	fake.handle("GET /api/users/"+b2UUID(1)+"/webauthn-credentials", func(w http.ResponseWriter, _ *http.Request) {
+	fake.handle("GET /api/admin/users/"+b2UUID(1)+"/webauthn-credentials", func(w http.ResponseWriter, _ *http.Request) {
 		b2JSON(w, http.StatusOK, items)
 	})
 	ds := b2Configure(t, datasources.NewUserPasskeysDataSource(), fake.client())
@@ -99,7 +99,7 @@ func TestUserPasskeysDataSource_Read_NoAuthenticatorModel(t *testing.T) {
 func TestUserPasskeysDataSource_Read_NoPasskeys(t *testing.T) {
 	ds := b2Configure(t, datasources.NewUserPasskeysDataSource(), func() *b2Fake {
 		f := newB2Fake(t)
-		f.handle("GET /api/users/"+b2UUID(1)+"/webauthn-credentials", func(w http.ResponseWriter, _ *http.Request) {
+		f.handle("GET /api/admin/users/"+b2UUID(1)+"/webauthn-credentials", func(w http.ResponseWriter, _ *http.Request) {
 			b2JSON(w, http.StatusOK, []any{})
 		})
 		return f
@@ -128,7 +128,7 @@ func TestUserPasskeysDataSource_Read_Failures(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			fake := newB2Fake(t)
-			fake.handle("GET /api/users/"+b2UUID(1)+"/webauthn-credentials", tc.handler)
+			fake.handle("GET /api/admin/users/"+b2UUID(1)+"/webauthn-credentials", tc.handler)
 			ds := b2Configure(t, datasources.NewUserPasskeysDataSource(), fake.client())
 			resp := b2Read(t, ds, map[string]tftypes.Value{"user_id": b2Str(tc.userID)})
 			require.True(t, resp.Diagnostics.HasError())

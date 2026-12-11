@@ -51,7 +51,7 @@ func testAccClientLogoRawUpload(t *testing.T, clientID, fileName string, content
 	_, err = part.Write(content)
 	require.NoError(t, err)
 	require.NoError(t, writer.Close())
-	req, err := http.NewRequest("POST", os.Getenv("POCKETID_BASE_URL")+"/api/oidc/clients/"+clientID+"/logo?light=true", &body)
+	req, err := http.NewRequest("POST", os.Getenv("POCKETID_BASE_URL")+"/api/admin/clients/"+clientID+"/logo?light=true", &body)
 	require.NoError(t, err)
 	req.Header.Set("X-API-KEY", os.Getenv("POCKETID_API_TOKEN"))
 	req.Header.Set("Content-Type", writer.FormDataContentType())

@@ -46,9 +46,9 @@ func usersGroupsMembershipServer(t *testing.T, existing, current []string) (*cli
 			})
 		}
 		switch r.Method + " " + r.URL.Path {
-		case "GET /api/users/" + membershipVerifyUserID, "PUT /api/users/" + membershipVerifyUserID:
+		case "GET /api/admin/users/" + membershipVerifyUserID, "PUT /api/admin/users/" + membershipVerifyUserID:
 			writeUser()
-		case "PUT /api/users/" + membershipVerifyUserID + "/user-groups":
+		case "PUT /api/admin/users/" + membershipVerifyUserID + "/user-groups":
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			current = nil
@@ -134,14 +134,14 @@ func usersGroupsUnverifiableServer(t *testing.T, putStatus int) (*client.Client,
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
-		case "GET /api/users/" + membershipVerifyUserID:
+		case "GET /api/admin/users/" + membershipVerifyUserID:
 			gets++
 			if gets > 1 {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
 			_, _ = w.Write([]byte(`{"id":"` + membershipVerifyUserID + `","userGroups":[]}`))
-		case "PUT /api/users/" + membershipVerifyUserID + "/user-groups":
+		case "PUT /api/admin/users/" + membershipVerifyUserID + "/user-groups":
 			puts++
 			if putStatus != 0 {
 				w.WriteHeader(putStatus)

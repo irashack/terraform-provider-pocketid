@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/irashack/terraform-provider-pocketid/internal/client"
 )
 
 type testAccAppConfigVariable struct {
@@ -20,7 +22,7 @@ type testAccAppConfigVariable struct {
 func testAccAppConfig(t *testing.T) map[string]string {
 	t.Helper()
 	var vars []testAccAppConfigVariable
-	status, err := testAccAPI(http.MethodGet, "/api/application-configuration/all", nil, &vars)
+	status, err := testAccAPI(http.MethodGet, "/api/admin/application-configuration", nil, &vars)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status)
 	config := make(map[string]string, len(vars))
@@ -32,7 +34,7 @@ func testAccAppConfig(t *testing.T) map[string]string {
 
 func testAccPutAppConfig(t *testing.T, config map[string]string) int {
 	t.Helper()
-	status, err := testAccAPI(http.MethodPut, "/api/application-configuration", config, nil)
+	status, err := testAccAPI(http.MethodPut, "/api/admin/application-configuration", config, nil)
 	require.NoError(t, err)
 	return status
 }
@@ -79,10 +81,6 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 		{"cimdUrlAllowlist", `["javascript:alert(1)"]`},
 		{"cimdUrlAllowlist", `["example.com/client.json"]`},
 		{"cimdUrlAllowlist", "null"},
-		// URLs that net/url parses but that do not compile as URL patterns.
-		{"cimdUrlAllowlist", `["https://example(.com/"]`},
-		{"cimdUrlAllowlist", `["https://example.com/(client"]`},
-		{"cimdUrlAllowlist", `["https://example.com/{client"]`},
 		{"smtpFrom", "Pocket ID <no-reply@example.com>"},
 		{"smtpFrom", "no-reply"},
 		{"smtpTls", "STARTTLS"},
@@ -91,10 +89,31 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 		{"webauthnAuthenticatorAttachment", "roaming"},
 		{"ldapSoftDeleteUsers", ""},
 	}
-	if testAccServerAtLeast(t, "2.17.0") {
+	if !testAccServerAtLeast(t, "3.0.0") {
+		// URLs that net/url parses but that do not compile as URL patterns;
+		// Pocket ID 3 accepts them.
+		refused = append(refused,
+			struct{ key, value string }{"cimdUrlAllowlist", `["https://example(.com/"]`},
+			struct{ key, value string }{"cimdUrlAllowlist", `["https://example.com/(client"]`},
+			struct{ key, value string }{"cimdUrlAllowlist", `["https://example.com/{client"]`},
+		)
+	}
+	if testAccServerAtLeast(t, "3.0.0") {
+		refused = append(refused,
+			struct{ key, value string }{"smtpEnabled", "1"},
+			struct{ key, value string }{"emailLoginCodes", "always"},
+			struct{ key, value string }{"emailVerification", "true"},
+			struct{ key, value string }{"emailVerification", ""},
+			// Every mode but "disabled" needs SMTP, which the fixture lacks.
+			struct{ key, value string }{"emailVerification", "optional"},
+			struct{ key, value string }{"emailLoginCodes", "enabled"},
+		)
+	} else if testAccServerAtLeast(t, "2.17.0") {
 		refused = append(refused, struct{ key, value string }{"autoCreateOidcClientSecret", ""})
 	}
-	if testAccServerAtLeast(t, "2.19.0") {
+	switch {
+	case testAccServerAtLeast(t, "3.0.0"):
+	case testAccServerAtLeast(t, "2.19.0"):
 		refused = append(refused,
 			struct{ key, value string }{"emailLoginNotificationMode", "true"},
 			struct{ key, value string }{"emailLoginNotificationMode", "Always"},
@@ -104,7 +123,7 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 			// "required" needs an SMTP host and sender, which the fixture lacks.
 			struct{ key, value string }{"emailVerification", "required"},
 		)
-	} else {
+	default:
 		refused = append(refused,
 			struct{ key, value string }{"emailLoginNotificationEnabled", "browserRecognition"},
 			struct{ key, value string }{"emailVerificationEnabled", "optional"},
@@ -130,7 +149,6 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 	}
 
 	resets := map[string]string{
-		"accentColor":                  "default",
 		"signupDefaultUserGroupIDs":    "[]",
 		"signupDefaultCustomClaims":    "[]",
 		"cimdUrlAllowlist":             "[]",
@@ -138,6 +156,9 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 		"ldapUserGroupSearchFilter":    "(objectClass=groupOfNames)",
 		"ldapAttributeUserDisplayName": "cn",
 		"ldapAttributeGroupMember":     "member",
+	}
+	if !testAccServerAtLeast(t, "3.0.0") {
+		resets["accentColor"] = "default"
 	}
 	for key, defaultValue := range resets {
 		require.Equal(t, http.StatusOK, testAccPutAppConfig(t, with(key, "")), key)
@@ -148,9 +169,21 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 	// the current password back loses it. This is why the provider sends the
 	// server's current password when a write-only input's version did not
 	// change.
+	// Pocket ID 3 reports a set password as client.RedactedSecret, and
+	// keeps it when that is sent back.
+	stored := func(key string) string {
+		if testAccServerAtLeast(t, "3.0.0") {
+			return client.RedactedSecret
+		}
+		return "tf-acc-synthetic-" + key
+	}
 	for _, key := range []string{"smtpPassword", "ldapBindPassword"} {
 		require.Equal(t, http.StatusOK, testAccPutAppConfig(t, with(key, "tf-acc-synthetic-"+key)), key)
-		require.Equal(t, "tf-acc-synthetic-"+key, testAccAppConfig(t)[key])
+		require.Equal(t, stored(key), testAccAppConfig(t)[key])
+		if testAccServerAtLeast(t, "3.0.0") {
+			require.Equal(t, http.StatusOK, testAccPutAppConfig(t, with(key, client.RedactedSecret)), key)
+			assert.Equal(t, client.RedactedSecret, testAccAppConfig(t)[key], "a redacted %s sent back is kept", key)
+		}
 		omitted := with(key, "")
 		delete(omitted, key)
 		require.Equal(t, http.StatusOK, testAccPutAppConfig(t, omitted), key)
@@ -162,7 +195,16 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 
 	// Pocket ID 2.19.0 replaced the boolean e-mail toggles with modes: a
 	// server reports, and requires, only the keys of its release.
-	if testAccServerAtLeast(t, "2.19.0") {
+	if testAccServerAtLeast(t, "3.0.0") {
+		for _, key := range []string{"emailLoginNotificationMode", "emailLoginNotificationEnabled", "emailVerificationEnabled",
+			"accentColor", "disableAnimations", "autoCreateOidcClientSecret", "emailOneTimeAccessAsAdminEnabled",
+			"emailOneTimeAccessAsUnauthenticatedEnabled", "emailApiKeyExpirationEnabled"} {
+			assert.NotContains(t, original, key)
+		}
+		for _, key := range []string{"smtpEnabled", "emailLoginCodes", "emailVerification", "autoCreateClientSecret"} {
+			assert.Contains(t, original, key)
+		}
+	} else if testAccServerAtLeast(t, "2.19.0") {
 		for _, mode := range []string{"disabled", "always", "ipAndUserAgent", "browserRecognition"} {
 			require.Equal(t, http.StatusOK, testAccPutAppConfig(t, with("emailLoginNotificationMode", mode)), mode)
 			assert.Equal(t, mode, testAccAppConfig(t)["emailLoginNotificationMode"])
@@ -183,5 +225,5 @@ func TestAccAPI_applicationConfigRules(t *testing.T) {
 	// Pocket ID 2.17.0 added autoCreateOidcClientSecret; older servers do
 	// not report it.
 	_, reported := original["autoCreateOidcClientSecret"]
-	assert.Equal(t, testAccServerAtLeast(t, "2.17.0"), reported)
+	assert.Equal(t, testAccServerAtLeast(t, "2.17.0") && !testAccServerAtLeast(t, "3.0.0"), reported)
 }

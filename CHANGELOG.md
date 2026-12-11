@@ -1,5 +1,58 @@
 # Changelog
 
+## 4.0.0 — 2026-12-11
+
+Pocket ID 3 support. Pocket ID 3 moved its administration API, so this release
+works only with Pocket ID 3.0.0, and 3.2.4 stays the release for Pocket ID 2.x.
+Upgrade the server and the provider together (INSTALL.md, "Upgrade from 3.2.x
+to 4.0.0"); state written by 3.2.x loads as it is.
+
+- **Breaking:** Pocket ID 3.0.0 is supported and tested, and Pocket ID 2.x is
+  not: Pocket ID 3 moved its administration API under `/api/admin`. Stay on
+  3.2.4 while your server runs 2.x; upgrade the server first, then the provider.
+- **Breaking:** `description` on `pocketid_client` no longer exists in Pocket ID 3
+  and is refused (deprecated; remove it). The `pocketid_client` and
+  `pocketid_clients` data sources report it empty.
+- **Breaking:** application settings Pocket ID 3 removed are deprecated and
+  refused at plan time: `accent_color`, `disable_animations`,
+  `email_login_notification_mode` (each user chooses in Pocket ID 3),
+  `email_one_time_access_as_admin_enabled`,
+  `email_one_time_access_as_unauthenticated_enabled` (use `email_login_codes`),
+  `email_api_key_expiration_enabled`, and `auto_create_oidc_client_secret` (use
+  `auto_create_client_secret`). Remove them from `pocketid_application_config`.
+- New on `pocketid_application_config` and its data source: `smtp_enabled`,
+  `email_login_codes`, `email_login_codes_for_admins`, `device_login_enabled`,
+  `auto_create_client_secret`, `webauthn_attestation`,
+  `ldap_allow_profile_picture_override`, `ldap_attribute_user_language` and
+  `enabled_features`. `email_verification` other than `"disabled"` and
+  `email_login_codes` other than `"disabled"` need `smtp_enabled = "true"`,
+  which needs `smtp_host` and `smtp_from`; the provider refuses the combination
+  before any change.
+- New on `pocketid_client` and the client data sources: `notes`, `disabled`,
+  `device_code_enabled` and `token_signing_alg`. Each keeps the server's value
+  when not set.
+- New on `pocketid_group` and the `pocketid_group` data source: `notes`. Pocket
+  ID 3's group update replaces the notes, so the provider now sends the ones
+  the server holds instead of removing them on a rename.
+- New on `pocketid_scim_service_provider`: `skip_cert_verify` and `disabled`,
+  kept as the server holds them when not set.
+- Pocket ID 3 never returns the SMTP and LDAP passwords or a SCIM token. A
+  secret changed outside Terraform is no longer detected (one cleared outside
+  Terraform still is), and after a SCIM import the first apply sends the
+  configured token again. When the SMTP host or port, the LDAP URL or a SCIM
+  endpoint changes, Pocket ID asks for the secret again, and the provider sends
+  the configured value, write-only included.
+- Creating a `pocketid_signup_token` while `allow_user_signups` is `"disabled"`
+  is refused by Pocket ID 3; the error says so. Deleting a signup token that is
+  already gone (expired ones included) succeeds.
+- Custom claim keys are refused for every name Pocket ID 3 reserves, now
+  compared ignoring case, including `picture`, `sid`, `scope`, `scp`,
+  `at_hash`, `c_hash` and `rat`.
+- `pocketid_users` and `pocketid_user` read each user's groups in full: Pocket
+  ID 3 lists users without them.
+- The API key the provider uses needs the scopes of what it manages (Pocket ID
+  3); the upgrade from 2.x gives existing keys every scope.
+
 ## 3.2.4 — 2026-12-09
 
 A security patch release: no resource, attribute or default changed;

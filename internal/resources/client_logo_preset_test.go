@@ -23,7 +23,7 @@ import (
 )
 
 // clientLogoPresetFake is Pocket ID 2.18.0 with an icon library: client
-// "app", GET /api/oidc/logo-presets, and an icon server of its own that
+// "app", GET /api/admin/logo-presets, and an icon server of its own that
 // serves jellyfin (with a white variant) and plex (without one).
 type clientLogoPresetFake struct {
 	mu            *sync.Mutex
@@ -65,7 +65,7 @@ func (f *clientLogoPresetFake) serve(t *testing.T) *client.Client {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		switch r.Method + " " + r.URL.Path {
-		case "GET /api/oidc/logo-presets":
+		case "GET /api/admin/logo-presets":
 			f.searches = append(f.searches, r.URL.Query().Get("search"))
 			if f.presetsStatus != 0 {
 				w.WriteHeader(f.presetsStatus)
@@ -75,11 +75,11 @@ func (f *clientLogoPresetFake) serve(t *testing.T) *client.Client {
 			_, _ = fmt.Fprintf(w, `[{"name":"Jellyfin","reference":"jellyfin","logoUrl":"%[1]s/svg/jellyfin.svg","darkLogoUrl":"%[1]s/svg/jellyfin-light.svg"},`+
 				`{"name":"Jellyfin Vue","reference":"jellyfin-vue","logoUrl":"%[1]s/svg/jellyfin-vue.svg","darkLogoUrl":null},`+
 				`{"name":"Plex","reference":"plex","logoUrl":"%[1]s/png/plex.png","darkLogoUrl":null}]`, icons.URL)
-		case "GET /api/oidc/clients/app":
+		case "GET /api/admin/clients/app":
 			_, _ = fmt.Fprintf(w, `{"id":"app","name":"app","callbackURLs":[],"hasLogo":%t,"hasDarkLogo":%t,"allowedUserGroups":[]}`, f.hasLogo, f.hasDarkLogo)
-		case "GET /api/oidc/clients/app/logo":
+		case "GET /api/clients/app/logo":
 			_, _ = fmt.Fprint(w, "served")
-		case "POST /api/oidc/clients/app/logo":
+		case "POST /api/admin/clients/app/logo":
 			light := r.URL.Query().Get("light") == "true"
 			if err := r.ParseMultipartForm(1 << 20); err != nil {
 				t.Errorf("upload is not multipart: %v", err)

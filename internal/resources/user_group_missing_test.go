@@ -30,7 +30,7 @@ var unconfirmedNotFoundBodies = map[string]string{
 	"bare":           ``,
 	"proxy":          `<html>Not Found</html>`,
 	"missing_route":  `{"error":"API endpoint not found"}`,
-	"other_resource": `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`,
+	"other_resource": `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`,
 }
 
 func missingObjectServer(t *testing.T, body string) *client.Client {

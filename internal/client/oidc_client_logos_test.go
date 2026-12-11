@@ -59,7 +59,7 @@ func TestClient_UploadClientLogo(t *testing.T) {
 		require.Len(t, *seen, 1)
 		got := (*seen)[0]
 		assert.Equal(t, "POST", got.method)
-		assert.Equal(t, "/api/oidc/clients/c1/logo", got.path)
+		assert.Equal(t, "/api/admin/clients/c1/logo", got.path)
 		assert.Equal(t, "light=false", got.query)
 		assert.Equal(t, "file", got.field)
 		assert.Equal(t, "logo.png", got.fileName, "Pocket ID reads the type from the lower-cased extension")
@@ -103,7 +103,12 @@ func TestClient_GetAndDeleteClientLogo(t *testing.T) {
 		var headers []http.Header
 		var queries []url.Values
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			assert.Equal(t, "/api/oidc/clients/c1/logo", r.URL.Path)
+			// Reads use the public route; the removal below the admin one.
+			want := "/api/clients/c1/logo"
+			if r.Method == http.MethodDelete {
+				want = "/api/admin/clients/c1/logo"
+			}
+			assert.Equal(t, want, r.URL.Path)
 			headers = append(headers, r.Header.Clone())
 			queries = append(queries, r.URL.Query())
 			_, _ = fmt.Fprint(w, "image-bytes")
@@ -136,7 +141,7 @@ func TestClient_GetAndDeleteClientLogo(t *testing.T) {
 	t.Run("delete", func(t *testing.T) {
 		c, seen := clientLogoServer(t, http.StatusNoContent, "")
 		require.NoError(t, c.DeleteClientLogo(context.Background(), "c1", true))
-		assert.Equal(t, clientLogoRequest{method: "DELETE", path: "/api/oidc/clients/c1/logo", query: "light=true"}, (*seen)[0])
+		assert.Equal(t, clientLogoRequest{method: "DELETE", path: "/api/admin/clients/c1/logo", query: "light=true"}, (*seen)[0])
 	})
 	t.Run("no such logo", func(t *testing.T) {
 		c, seen := clientLogoServer(t, http.StatusNotFound, `{"error":"Image not found","code":"image_not_found"}`)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -40,7 +39,7 @@ func (customClaimsValidator) ValidateMap(_ context.Context, req validator.MapReq
 		switch {
 		case key == "":
 			emptyKey = true
-		case slices.Contains(reservedClaimKeys, key):
+		case isReservedClaimKey(key):
 			reserved = true
 		}
 		if text, ok := value.(types.String); ok && !text.IsNull() && !text.IsUnknown() && text.ValueString() == "" {

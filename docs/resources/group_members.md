@@ -3,7 +3,7 @@ page_title: "pocketid_group_members Resource - terraform-provider-pocketid"
 subcategory: ""
 description: |-
   Owns the whole membership of one Pocket-ID group: the users in user_ids are exactly the group's members. Use it when Terraform should be the only writer of who is in the group; use pocketid_group_membership to add single users to a group that others also change.
-  The group is written with one request (PUT /api/user-groups/{id}/users) that replaces the membership, so a plan that shows the new set is the whole change. A refresh reads the group's actual members, so a user added or removed outside Terraform shows up as a difference.
+  The group is written with one request (PUT /api/admin/user-groups/{id}/users) that replaces the membership, so a plan that shows the new set is the whole change. A refresh reads the group's actual members, so a user added or removed outside Terraform shows up as a difference.
   ~> Do not combine with other writers of the same group's membership For one group, do not use this resource together with pocketid_group_membership, with the groups attribute of pocketid_user on any user who is, or should be, a member, or with a second pocketid_group_members. Each of those replaces or edits the same membership list, and they undo each other's changes on every apply.
   ~> Adopting a group that already has members Creating this resource refuses to remove members that user_ids does not list, because a plan for a new resource cannot show them. Import the group first (terraform import pocketid_group_members.<name> <group_id>), so the plan shows each member that would be removed, or list every current member.
   ~> Removing members can end sessions (Pocket ID 2.17) When a user stops being a member, Pocket ID 2.17 can sign that user out of group-restricted OIDC clients that have a back-channel logout URL, if the group was what let them in. Removing a user from user_ids and destroying this resource both remove members.
@@ -19,7 +19,7 @@ description: |-
 
 Owns the whole membership of one Pocket-ID group: the users in `user_ids` are exactly the group's members. Use it when Terraform should be the only writer of who is in the group; use `pocketid_group_membership` to add single users to a group that others also change.
 
-The group is written with one request (`PUT /api/user-groups/{id}/users`) that replaces the membership, so a plan that shows the new set is the whole change. A refresh reads the group's actual members, so a user added or removed outside Terraform shows up as a difference.
+The group is written with one request (`PUT /api/admin/user-groups/{id}/users`) that replaces the membership, so a plan that shows the new set is the whole change. A refresh reads the group's actual members, so a user added or removed outside Terraform shows up as a difference.
 
 ~> **Do not combine with other writers of the same group's membership** For one group, do not use this resource together with `pocketid_group_membership`, with the `groups` attribute of `pocketid_user` on any user who is, or should be, a member, or with a second `pocketid_group_members`. Each of those replaces or edits the same membership list, and they undo each other's changes on every apply.
 

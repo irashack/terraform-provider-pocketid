@@ -74,7 +74,7 @@ func IsMissingEndpoint(err error) bool {
 }
 
 // SearchLogoPresets searches Pocket ID's icon library through
-// GET /api/oidc/logo-presets?search=... (Pocket ID 2.18.0 and later). The
+// GET /api/admin/logo-presets?search=... (Pocket ID 2.18.0 and later). The
 // server ranks the matches (an exact name or reference first, then prefixes,
 // substrings and tags; an empty search lists the collection alphabetically)
 // and returns at most 30 of them, so a caller looking for one icon must
@@ -87,7 +87,7 @@ func (c *Client) SearchLogoPresets(ctx context.Context, search string) ([]LogoPr
 	if c.containsKey(search) {
 		return nil, fmt.Errorf("%w: the search contains the API key this provider sends; nothing was sent", ErrInvalidIdentifier)
 	}
-	endpoint := "/api/oidc/logo-presets"
+	endpoint := "/api/admin/logo-presets"
 	if search != "" {
 		endpoint += "?" + url.Values{"search": {search}}.Encode()
 	}

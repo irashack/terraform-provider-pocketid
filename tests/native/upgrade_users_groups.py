@@ -48,7 +48,7 @@ def api(method, path, body=None):
 
 
 # A user Terraform does not manage, for pocketid_group_membership.
-outside = api("POST", "/api/users", {"username": "upgrade-outside-" + suffix, "email": "upgrade-outside-" + suffix + "@example.com"})
+outside = api("POST", "/api/admin/users", {"username": "upgrade-outside-" + suffix, "email": "upgrade-outside-" + suffix + "@example.com"})
 
 with tempfile.TemporaryDirectory(prefix="pocketid-upgrade-ug-") as tmp:
     root = Path(tmp)
@@ -167,7 +167,7 @@ resource "pocketid_one_time_access_token" "minimal" {
                 address + ": unresolved_creation is not null after the upgrade"
         user = [r for r in json.loads(run("show", "-json").stdout)["values"]["root_module"]["resources"]
                 if r["address"] == "pocketid_user.full"][0]["values"]
-        held = api("GET", "/api/users/" + user["id"])
+        held = api("GET", "/api/admin/users/" + user["id"])
         assert sorted(g["id"] for g in held["userGroups"]) == sorted(user["groups"]), "groups changed"
         assert {c["key"]: c["value"] for c in held["customClaims"]} == {"level": "senior"}, "claims changed"
         run("destroy", "-auto-approve", "-input=false")
@@ -176,7 +176,7 @@ resource "pocketid_one_time_access_token" "minimal" {
         # plan with the old build. The new build plans the documented one
         # in-place normalization update, with and without a refresh, keeps the
         # user's ID through it, and plans empty afterwards.
-        noname_id = api("POST", "/api/users", {"username": "upgrade-noname-" + suffix, "email": "upgrade-noname-" + suffix + "@example.com"})["id"]
+        noname_id = api("POST", "/api/admin/users", {"username": "upgrade-noname-" + suffix, "email": "upgrade-noname-" + suffix + "@example.com"})["id"]
         noname(OLD_VERSION)
         run("init", "-upgrade", "-input=false")
         run("import", "-input=false", "pocketid_user.noname", noname_id)
@@ -213,7 +213,7 @@ resource "pocketid_one_time_access_token" "minimal" {
         run("plan", "-detailed-exitcode", "-refresh=false", "-input=false")
         run("destroy", "-auto-approve", "-input=false")
     finally:
-        api("DELETE", "/api/users/" + outside["id"])
+        api("DELETE", "/api/admin/users/" + outside["id"])
     print("PASS native " + tool + " users/groups upgrade: empty plan (refreshed and not) after switching builds, IDs kept through an unrelated update, "
           "empty plan again; omitted names: an imported user gets one in-place normalization update (refreshed and not) keeping its ID, "
           "a user whose 2.4.104 create failed (tainted) is replaced once; then empty plans")

@@ -20,7 +20,7 @@ func (c *Client) UpdateUserCustomClaims(ctx context.Context, userID string, clai
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/custom-claims/user/"+id, customClaimsRequest(claims))
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/custom-claims/user/"+id, customClaimsRequest(claims))
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +46,7 @@ func (c *Client) UpdateGroupCustomClaims(ctx context.Context, groupID string, cl
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/custom-claims/user-group/"+id, customClaimsRequest(claims))
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/custom-claims/user-group/"+id, customClaimsRequest(claims))
 	if err != nil {
 		return nil, err
 	}

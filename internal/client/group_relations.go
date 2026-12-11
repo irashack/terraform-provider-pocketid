@@ -7,13 +7,14 @@ import (
 )
 
 // GroupDetail is a user group with everything the single-object endpoint
-// (GET /api/user-groups/{id}) reports: its claims, its members and the OIDC
+// (GET /api/admin/user-groups/{id}) reports: its claims, its members and the OIDC
 // clients that list it as allowed. The list endpoint carries the claims and a
 // member count but neither the members nor the clients.
 type GroupDetail struct {
 	ID           string
 	Name         string
 	FriendlyName string
+	Notes        string
 	LdapID       *string
 	CreatedAt    string
 	CustomClaims []CustomClaim
@@ -38,7 +39,7 @@ func groupRelationIDs(refs []groupRelationRef) []string {
 	return ids
 }
 
-// GetUserGroupDetail reads one group from GET /api/user-groups/{id}. A group
+// GetUserGroupDetail reads one group from GET /api/admin/user-groups/{id}. A group
 // that does not exist is an error satisfying IsNotFound(err, ResourceUserGroup).
 //
 // The answer must be a complete record of the group that was asked for: the
@@ -52,7 +53,7 @@ func (c *Client) GetUserGroupDetail(ctx context.Context, groupID string) (*Group
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/user-groups/"+id, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/user-groups/"+id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -60,20 +61,21 @@ func (c *Client) GetUserGroupDetail(ctx context.Context, groupID string) (*Group
 	if err := decodeResponse(body, &fields); err != nil {
 		return nil, err
 	}
-	for _, key := range []string{"id", "customClaims", "users", "allowedOidcClients"} {
+	for _, key := range []string{"id", "customClaims", "users", "allowedClients"} {
 		if _, present := fields[key]; !present {
 			return nil, fmt.Errorf("the answer for user group %s is not a complete group record (a field is missing); refusing to read it as an empty group", groupID)
 		}
 	}
 	var wire struct {
-		ID                 string             `json:"id"`
-		Name               string             `json:"name"`
-		FriendlyName       string             `json:"friendlyName"`
-		LdapID             *string            `json:"ldapId"`
-		CreatedAt          string             `json:"createdAt"`
-		CustomClaims       []CustomClaim      `json:"customClaims"`
-		Users              []groupRelationRef `json:"users"`
-		AllowedOidcClients []groupRelationRef `json:"allowedOidcClients"`
+		ID             string             `json:"id"`
+		Name           string             `json:"name"`
+		FriendlyName   string             `json:"friendlyName"`
+		Notes          string             `json:"notes"`
+		LdapID         *string            `json:"ldapId"`
+		CreatedAt      string             `json:"createdAt"`
+		CustomClaims   []CustomClaim      `json:"customClaims"`
+		Users          []groupRelationRef `json:"users"`
+		AllowedClients []groupRelationRef `json:"allowedClients"`
 	}
 	if err := decodeResponse(body, &wire); err != nil {
 		return nil, err
@@ -86,7 +88,7 @@ func (c *Client) GetUserGroupDetail(ctx context.Context, groupID string) (*Group
 			return nil, err
 		}
 	}
-	for _, oidcClient := range wire.AllowedOidcClients {
+	for _, oidcClient := range wire.AllowedClients {
 		if err := c.checkReturnedID(kindOIDCClient, "", oidcClient.ID); err != nil {
 			return nil, err
 		}
@@ -95,11 +97,12 @@ func (c *Client) GetUserGroupDetail(ctx context.Context, groupID string) (*Group
 		ID:               wire.ID,
 		Name:             wire.Name,
 		FriendlyName:     wire.FriendlyName,
+		Notes:            wire.Notes,
 		LdapID:           wire.LdapID,
 		CreatedAt:        wire.CreatedAt,
 		CustomClaims:     wire.CustomClaims,
 		MemberIDs:        groupRelationUnique(groupRelationIDs(wire.Users)),
-		AllowedClientIDs: groupRelationUnique(groupRelationIDs(wire.AllowedOidcClients)),
+		AllowedClientIDs: groupRelationUnique(groupRelationIDs(wire.AllowedClients)),
 	}
 	if err := c.checkReturnedText(detail.shownTexts()...); err != nil {
 		return nil, err
@@ -122,7 +125,7 @@ func groupRelationUnique(ids []string) []string {
 }
 
 // GroupMemberIDs returns, for every user group that has members, the IDs of its
-// members, built from one pass over the user list: each user in GET /api/users
+// members, built from one pass over the user list: each user in GET /api/admin/users
 // carries the groups it belongs to. That costs a request per 100 users however
 // many groups there are, where reading each group would cost one request per
 // group. A group without members is absent from the map.
@@ -131,7 +134,7 @@ func (c *Client) GroupMemberIDs(ctx context.Context) (map[string][]string, error
 		ID         string             `json:"id"`
 		UserGroups []groupRelationRef `json:"userGroups"`
 	}
-	users, err := listAll(ctx, c, "users", "/api/users", nil, func(user userLinks) string { return user.ID })
+	users, err := listAll(ctx, c, "users", "/api/admin/users", nil, func(user userLinks) string { return user.ID })
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +155,7 @@ func (c *Client) GroupMemberIDs(ctx context.Context) (map[string][]string, error
 
 // AllowedClientIDsByGroup returns, for every user group that is allowed on
 // some OIDC client, the IDs of those clients, built from one pass over the
-// client list: each client in GET /api/oidc/clients carries its allowed groups
+// client list: each client in GET /api/admin/clients carries its allowed groups
 // from Pocket ID 2.15. A group allowed on no client is absent from the map.
 //
 // Pocket ID 2.14's client list carries only a count of allowed groups. There
@@ -167,7 +170,7 @@ func (c *Client) AllowedClientIDsByGroup(ctx context.Context) (clients map[strin
 		// present and empty.
 		AllowedUserGroups json.RawMessage `json:"allowedUserGroups"`
 	}
-	list, err := listAll(ctx, c, "OIDC clients", "/api/oidc/clients", nil, func(item clientLinks) string { return item.ID })
+	list, err := listAll(ctx, c, "OIDC clients", "/api/admin/clients", nil, func(item clientLinks) string { return item.ID })
 	if err != nil {
 		return nil, false, err
 	}

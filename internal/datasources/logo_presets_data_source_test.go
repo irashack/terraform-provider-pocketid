@@ -32,7 +32,7 @@ func logoPresetsRead(t *testing.T, status int, body string, search *string) (*da
 	t.Helper()
 	var searches []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/oidc/logo-presets", r.URL.Path)
+		require.Equal(t, "/api/admin/logo-presets", r.URL.Path)
 		searches = append(searches, r.URL.RawQuery)
 		w.WriteHeader(status)
 		_, _ = fmt.Fprint(w, body)

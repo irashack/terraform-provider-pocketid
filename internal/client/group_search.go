@@ -7,7 +7,7 @@ import (
 )
 
 // SearchUserGroups returns every user group whose name contains name,
-// following all pages of GET /api/user-groups?search=name (see listAll).
+// following all pages of GET /api/admin/user-groups?search=name (see listAll).
 //
 // The match is the server's own: a SQL LIKE on the group name
 // ("name LIKE %term%"), so it is case-insensitive on SQLite, treats "_" and "%"
@@ -28,7 +28,7 @@ func (c *Client) SearchUserGroups(ctx context.Context, name string) ([]UserGroup
 	if name != "" {
 		query.Set("search", name)
 	}
-	groups, err := listAll(ctx, c, "user groups", "/api/user-groups", query, func(group UserGroup) string { return group.ID })
+	groups, err := listAll(ctx, c, "user groups", "/api/admin/user-groups", query, func(group UserGroup) string { return group.ID })
 	if err != nil {
 		return nil, err
 	}

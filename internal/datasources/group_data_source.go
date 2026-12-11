@@ -38,6 +38,7 @@ type groupDataSourceModel struct {
 	ID               types.String `tfsdk:"id"`
 	Name             types.String `tfsdk:"name"`
 	FriendlyName     types.String `tfsdk:"friendly_name"`
+	Notes            types.String `tfsdk:"notes"`
 	LdapID           types.String `tfsdk:"ldap_id"`
 	CreatedAt        types.String `tfsdk:"created_at"`
 	CustomClaims     types.Map    `tfsdk:"custom_claims"`
@@ -70,6 +71,10 @@ func (d *groupDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, 
 			},
 			"friendly_name": schema.StringAttribute{
 				Description: "The friendly display name of the group.",
+				Computed:    true,
+			},
+			"notes": schema.StringAttribute{
+				Description: "Notes about the group (Pocket ID 3); empty when there are none.",
 				Computed:    true,
 			},
 			"ldap_id": schema.StringAttribute{
@@ -158,6 +163,7 @@ func (d *groupDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 	data.ID = types.StringValue(foundGroup.ID)
 	data.Name = types.StringValue(foundGroup.Name)
 	data.FriendlyName = types.StringValue(foundGroup.FriendlyName)
+	data.Notes = types.StringValue(foundGroup.Notes)
 	if foundGroup.LdapID != nil && *foundGroup.LdapID != "" {
 		data.LdapID = types.StringValue(*foundGroup.LdapID)
 	} else {

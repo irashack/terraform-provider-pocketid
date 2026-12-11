@@ -92,7 +92,7 @@ func (s *ppServer) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(ppServed(s.custom))
-	case r.Method == http.MethodPut && r.URL.Path == "/api/users/"+ppUser+"/profile-picture":
+	case r.Method == http.MethodPut && r.URL.Path == "/api/admin/users/"+ppUser+"/profile-picture":
 		if s.uploadStatus != 0 {
 			gmReply(w, s.uploadStatus, s.uploadBody)
 			return
@@ -113,7 +113,7 @@ func (s *ppServer) serve(w http.ResponseWriter, r *http.Request) {
 			s.custom = content
 		}
 		w.WriteHeader(http.StatusNoContent)
-	case r.Method == http.MethodDelete && r.URL.Path == "/api/users/"+ppUser+"/profile-picture":
+	case r.Method == http.MethodDelete && r.URL.Path == "/api/admin/users/"+ppUser+"/profile-picture":
 		if s.deleteStatus != 0 {
 			gmReply(w, s.deleteStatus, map[string]any{"error": "no"})
 			return

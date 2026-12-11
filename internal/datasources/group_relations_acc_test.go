@@ -27,16 +27,16 @@ func TestAccGroupDataSources_ClaimsMembersAndClients(t *testing.T) {
 	emptyID := b2AccCreate(t, "user-groups", map[string]string{"name": prefix + "-empty", "friendlyName": "Empty"})
 	user1 := b2AccCreate(t, "users", map[string]any{"username": prefix + "a", "email": prefix + "a@example.com", "firstName": "A", "lastName": "A", "displayName": "A A"})
 	user2 := b2AccCreate(t, "users", map[string]any{"username": prefix + "b", "email": prefix + "b@example.com", "firstName": "B", "lastName": "B", "displayName": "B B"})
-	clientID := b2AccCreate(t, "oidc/clients", map[string]any{"name": prefix + "-client", "callbackURLs": []string{"https://example.com/callback"}, "isGroupRestricted": true})
+	clientID := b2AccCreate(t, "clients", map[string]any{"name": prefix + "-client", "callbackURLs": []string{"https://example.com/callback"}, "isGroupRestricted": true})
 
 	for _, call := range []struct {
 		path string
 		body any
 	}{
-		{"/api/user-groups/" + groupID + "/users", map[string]any{"userIds": []string{user1, user2}}},
-		{"/api/oidc/clients/" + clientID + "/allowed-user-groups", map[string]any{"userGroupIds": []string{groupID}}},
-		{"/api/custom-claims/user-group/" + groupID, []map[string]string{{"key": "tier", "value": "gold"}}},
-		{"/api/custom-claims/user/" + user1, []map[string]string{{"key": "dept", "value": "ops"}, {"key": "shift", "value": "night"}}},
+		{"/api/admin/user-groups/" + groupID + "/users", map[string]any{"userIds": []string{user1, user2}}},
+		{"/api/admin/clients/" + clientID + "/allowed-user-groups", map[string]any{"userGroupIds": []string{groupID}}},
+		{"/api/admin/custom-claims/user-group/" + groupID, []map[string]string{{"key": "tier", "value": "gold"}}},
+		{"/api/admin/custom-claims/user/" + user1, []map[string]string{{"key": "dept", "value": "ops"}, {"key": "shift", "value": "night"}}},
 	} {
 		if status := b2AccAPI(t, "PUT", call.path, call.body, nil); status != http.StatusOK {
 			t.Fatalf("PUT %s answered %d", strings.Split(call.path, "/")[2], status)

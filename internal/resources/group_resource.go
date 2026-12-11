@@ -42,6 +42,7 @@ type groupResourceModel struct {
 	ID           types.String `tfsdk:"id"`
 	Name         types.String `tfsdk:"name"`
 	FriendlyName types.String `tfsdk:"friendly_name"`
+	Notes        types.String `tfsdk:"notes"`
 	CustomClaims types.Map    `tfsdk:"custom_claims"`
 }
 
@@ -74,6 +75,15 @@ func (r *groupResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				Description: "The friendly display name of the user group, 2 to 50 characters.",
 				Required:    true,
 				Validators:  []validator.String{usersGroupsRuneLength{min: 2, max: 50}},
+			},
+			"notes": schema.StringAttribute{
+				Description: "Notes about the group, at most 5000 characters (Pocket ID 3). Kept as the server holds them when not set; \"\" removes them.",
+				Optional:    true,
+				Computed:    true,
+				Validators:  []validator.String{usersGroupsRuneLength{min: 0, max: 5000}},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"custom_claims": schema.MapAttribute{
 				Description:         "Custom claims to include in the OIDC tokens of users in this group, as a map of claim name to value. Keys and values must not be empty, and reserved claim names (such as 'email', 'groups', 'sub', 'type') are rejected at plan time, as Pocket-ID would reject them.",
@@ -130,6 +140,7 @@ func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, 
 	createReq := &client.UserGroupCreateRequest{
 		Name:         plan.Name.ValueString(),
 		FriendlyName: plan.FriendlyName.ValueString(),
+		Notes:        plan.Notes.ValueString(),
 	}
 
 	// Configured text never goes to the log (a value can carry the API key
@@ -160,6 +171,7 @@ func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, 
 
 	// Set state values
 	plan.ID = types.StringValue(groupResp.ID)
+	plan.Notes = types.StringValue(groupResp.Notes)
 
 	// Handle custom claims
 	if len(claims) > 0 {
@@ -226,6 +238,7 @@ func (r *groupResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	// Update state from API response
 	state.Name = types.StringValue(groupResp.Name)
 	state.FriendlyName = types.StringValue(groupResp.FriendlyName)
+	state.Notes = types.StringValue(groupResp.Notes)
 
 	// Update custom claims
 	claimsMap, claimDiags := customClaimsToState(ctx, groupResp.CustomClaims, state.CustomClaims)
@@ -261,10 +274,11 @@ func (r *groupResource) Update(ctx context.Context, req resource.UpdateRequest, 
 
 	// Update the group's names only when they change: Pocket ID refuses any
 	// update of a group LDAP manages, while it still accepts its claims.
-	if !plan.Name.Equal(state.Name) || !plan.FriendlyName.Equal(state.FriendlyName) {
+	if !plan.Name.Equal(state.Name) || !plan.FriendlyName.Equal(state.FriendlyName) || !plan.Notes.Equal(state.Notes) {
 		updateReq := &client.UserGroupCreateRequest{
 			Name:         plan.Name.ValueString(),
 			FriendlyName: plan.FriendlyName.ValueString(),
+			Notes:        plan.Notes.ValueString(),
 		}
 
 		tflog.Debug(ctx, "Updating user group", map[string]any{
@@ -387,6 +401,9 @@ func (r *groupResource) failedCreate(ctx context.Context, plan *groupResourceMod
 		},
 	}, step, cause)
 	if !outcome.gone {
+		if plan.Notes.IsUnknown() {
+			plan.Notes = types.StringValue("")
+		}
 		resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	}
 	resp.Diagnostics.AddError(outcome.summary, outcome.detail)

@@ -41,7 +41,7 @@ func TestLookupValuesCarryingTheKeyAreRefused(t *testing.T) {
 // field never reaches the data source's state or a diagnostic.
 func TestAnswersCarryingTheKeyNeverReachState(t *testing.T) {
 	fake := newB2Fake(t)
-	fake.handle("GET /api/users/"+b2UUID(1), func(w http.ResponseWriter, _ *http.Request) {
+	fake.handle("GET /api/admin/users/"+b2UUID(1), func(w http.ResponseWriter, _ *http.Request) {
 		b2JSON(w, http.StatusOK, map[string]any{
 			"id": b2UUID(1), "username": "someone", "email": "a@example.com",
 			"displayName": "Shown test-token here", "userGroups": []any{}, "customClaims": []any{},

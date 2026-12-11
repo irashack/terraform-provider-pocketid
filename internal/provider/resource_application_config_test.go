@@ -15,6 +15,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+
+	"github.com/irashack/terraform-provider-pocketid/internal/client"
 )
 
 func TestAccResourceApplicationConfig_basic(t *testing.T) {
@@ -157,10 +159,15 @@ func TestAccResourceApplicationConfig_planTimeValidation(t *testing.T) {
 // null, and configuring it is refused at plan time.
 func TestAccResourceApplicationConfig_autoCreateOIDCClientSecret(t *testing.T) {
 	resourceName := "pocketid_application_config.test"
+	// Pocket ID 3 renamed the setting.
+	attr, key := "auto_create_oidc_client_secret", "autoCreateOidcClientSecret"
+	if testAccServerAtLeast(t, "3.0.0") {
+		attr, key = "auto_create_client_secret", "autoCreateClientSecret"
+	}
 	config := func(value string) string {
 		setting := ""
 		if value != "" {
-			setting = fmt.Sprintf("  auto_create_oidc_client_secret = %q\n", value)
+			setting = fmt.Sprintf("  %s = %q\n", attr, value)
 		}
 		return fmt.Sprintf(`
 resource "pocketid_application_config" "test" {
@@ -174,9 +181,9 @@ data "pocketid_application_config" "test" {
 	}
 	serverValue := func(want string) resource.TestCheckFunc {
 		return func(*terraform.State) error {
-			got, ok := testAccAppConfig(t)["autoCreateOidcClientSecret"]
+			got, ok := testAccAppConfig(t)[key]
 			if !ok || got != want {
-				return fmt.Errorf("server autoCreateOidcClientSecret = %q (reported %t), want %q", got, ok, want)
+				return fmt.Errorf("server %s = %q (reported %t), want %q", key, got, ok, want)
 			}
 			return nil
 		}
@@ -206,8 +213,8 @@ data "pocketid_application_config" "test" {
 	// Leave Pocket ID's default in place even if a step fails.
 	t.Cleanup(func() {
 		current := testAccAppConfig(t)
-		if current["autoCreateOidcClientSecret"] != "true" {
-			current["autoCreateOidcClientSecret"] = "true"
+		if current[key] != "true" {
+			current[key] = "true"
 			testAccPutAppConfig(t, current)
 		}
 	})
@@ -218,8 +225,8 @@ data "pocketid_application_config" "test" {
 			{
 				Config: config("false"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "auto_create_oidc_client_secret", "false"),
-					resource.TestCheckResourceAttr("data.pocketid_application_config.test", "auto_create_oidc_client_secret", "false"),
+					resource.TestCheckResourceAttr(resourceName, attr, "false"),
+					resource.TestCheckResourceAttr("data.pocketid_application_config.test", attr, "false"),
 					serverValue("false"),
 				),
 			},
@@ -227,7 +234,7 @@ data "pocketid_application_config" "test" {
 				// Omitted keeps the server's value.
 				Config: config(""),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "auto_create_oidc_client_secret", "false"),
+					resource.TestCheckResourceAttr(resourceName, attr, "false"),
 					serverValue("false"),
 				),
 			},
@@ -235,7 +242,7 @@ data "pocketid_application_config" "test" {
 				// Back to Pocket ID's default, which other tests expect.
 				Config: config("true"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "auto_create_oidc_client_secret", "true"),
+					resource.TestCheckResourceAttr(resourceName, attr, "true"),
 					serverValue("true"),
 				),
 			},
@@ -254,7 +261,8 @@ func TestAccResourceApplicationConfig_emailModes(t *testing.T) {
 	original := testAccAppConfig(t)
 	t.Cleanup(func() {
 		current := testAccAppConfig(t)
-		for _, key := range []string{"emailLoginNotificationEnabled", "emailLoginNotificationMode", "emailVerificationEnabled", "emailVerification"} {
+		for _, key := range []string{"emailLoginNotificationEnabled", "emailLoginNotificationMode", "emailVerificationEnabled", "emailVerification",
+			"emailLoginCodes", "smtpEnabled", "smtpHost", "smtpFrom"} {
 			if value, ok := original[key]; ok {
 				current[key] = value
 			}
@@ -292,6 +300,70 @@ data "pocketid_application_config" "test" {
 			}
 			return nil
 		}
+	}
+
+	// Pocket ID 3 moved the sign-in notice to each user's preferences and
+	// e-mail needs smtp_enabled; the attributes it removed are refused.
+	if testAccServerAtLeast(t, "3.0.0") {
+		smtp := "  smtp_enabled = \"true\"\n  smtp_host = \"smtp.example.invalid\"\n  smtp_from = \"no-reply@example.com\"\n"
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { testAccPreCheck(t) },
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: config(smtp + "  email_verification = \"optional\"\n  email_login_codes = \"optIn\"\n"),
+					Check: resource.ComposeAggregateTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceName, "smtp_enabled", "true"),
+						resource.TestCheckResourceAttr(resourceName, "email_verification", "optional"),
+						resource.TestCheckResourceAttr(resourceName, "email_login_codes", "optIn"),
+						resource.TestCheckResourceAttr(dataName, "email_login_codes", "optIn"),
+						resource.TestCheckNoResourceAttr(resourceName, "email_login_notification_mode"),
+						resource.TestCheckNoResourceAttr(resourceName, "email_one_time_access_as_unauthenticated_enabled"),
+						serverValue("smtpEnabled", "true"),
+						serverValue("emailVerification", "optional"),
+						serverValue("emailLoginCodes", "optIn"),
+						serverLacks("emailLoginNotificationMode", "emailOneTimeAccessAsUnauthenticatedEnabled"),
+					),
+				},
+				{
+					// Omitted keeps the server's values.
+					Config: config(""),
+					Check: resource.ComposeAggregateTestCheckFunc(
+						resource.TestCheckResourceAttr(resourceName, "email_login_codes", "optIn"),
+						serverValue("emailVerification", "optional"),
+					),
+				},
+				{
+					ResourceName:            resourceName,
+					ImportState:             true,
+					ImportStateVerify:       true,
+					ImportStateVerifyIgnore: []string{"smtp_password", "ldap_bind_password"},
+				},
+				{
+					Config:      config("  email_login_notification_mode = \"always\"\n"),
+					ExpectError: regexp.MustCompile(`email_login_notification_mode[\s\S]*3\.0\.0`),
+				},
+				{
+					Config:      config("  email_one_time_access_as_unauthenticated_enabled = \"true\"\n"),
+					ExpectError: regexp.MustCompile(`use\s+email_login_codes\s+instead`),
+				},
+				{
+					Config:      config("  email_login_codes = \"always\"\n"),
+					PlanOnly:    true,
+					ExpectError: regexp.MustCompile(`email_login_codes\s+must\s+be`),
+				},
+				{
+					// Back to Pocket ID's defaults, which other tests expect.
+					Config: config("  email_verification = \"disabled\"\n  email_login_codes = \"disabled\"\n  smtp_enabled = \"false\"\n"),
+					Check: resource.ComposeAggregateTestCheckFunc(
+						serverValue("emailVerification", "disabled"),
+						serverValue("emailLoginCodes", "disabled"),
+						serverValue("smtpEnabled", "false"),
+					),
+				},
+			},
+		})
+		return
 	}
 
 	if !testAccServerAtLeast(t, "2.19.0") {
@@ -417,6 +489,11 @@ func TestAccResourceApplicationConfig_emailVerificationRequired(t *testing.T) {
 	config := func(settings string) string {
 		return fmt.Sprintf("resource \"pocketid_application_config\" \"test\" {\n  app_name = \"tf-acc-required\"\n%s}\n", settings)
 	}
+	// Pocket ID 3 sends e-mail only with smtp_enabled.
+	smtpOn := ""
+	if testAccServerAtLeast(t, "3.0.0") {
+		smtpOn = "  smtp_enabled = \"true\"\n"
+	}
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -431,7 +508,7 @@ func TestAccResourceApplicationConfig_emailVerificationRequired(t *testing.T) {
 				ExpectError: regexp.MustCompile(`smtp_host\s+must\s+be\s+set`),
 			},
 			{
-				Config: config("  email_verification = \"required\"\n  emails_verified    = \"false\"\n  smtp_host          = \"smtp.example.invalid\"\n  smtp_from          = \"tf-acc@example.invalid\"\n"),
+				Config: config("  email_verification = \"required\"\n  emails_verified    = \"false\"\n  smtp_host          = \"smtp.example.invalid\"\n  smtp_from          = \"tf-acc@example.invalid\"\n" + smtpOn),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "email_verification", "required"),
 					func(*terraform.State) error {
@@ -451,11 +528,11 @@ func TestAccResourceApplicationConfig_emailVerificationRequired(t *testing.T) {
 func TestAccResourceApplicationConfig_unrelatedUpdate(t *testing.T) {
 	resourceName := "pocketid_application_config.test"
 	suffix := acctest.RandString(8)
-	const outside = "#2a9d8f"
+	const outside = "/settings/outside-terraform"
 	original := testAccAppConfig(t)
 	t.Cleanup(func() {
 		current := testAccAppConfig(t)
-		current["accentColor"] = original["accentColor"]
+		current["homePageUrl"] = original["homePageUrl"]
 		testAccPutAppConfig(t, current)
 	})
 	resource.Test(t, resource.TestCase{
@@ -468,26 +545,26 @@ func TestAccResourceApplicationConfig_unrelatedUpdate(t *testing.T) {
 			{
 				PreConfig: func() {
 					current := testAccAppConfig(t)
-					current["accentColor"] = outside
+					current["homePageUrl"] = outside
 					if status := testAccPutAppConfig(t, current); status != 200 {
-						t.Fatalf("setting the accent color outside Terraform returned HTTP %d", status)
+						t.Fatalf("setting the home page outside Terraform returned HTTP %d", status)
 					}
 				},
 				Config: testAccResourceApplicationConfigConfig_basic("tf-upd-"+suffix, "60"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
-						plancheck.ExpectKnownValue(resourceName, tfjsonpath.New("accent_color"), knownvalue.StringExact(outside)),
+						plancheck.ExpectKnownValue(resourceName, tfjsonpath.New("home_page_url"), knownvalue.StringExact(outside)),
 						plancheck.ExpectKnownValue(resourceName, tfjsonpath.New("smtp_tls"), knownvalue.NotNull()),
 						plancheck.ExpectKnownValue(resourceName, tfjsonpath.New("ldap_enabled"), knownvalue.NotNull()),
 					},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "app_name", "tf-upd-"+suffix),
-					resource.TestCheckResourceAttr(resourceName, "accent_color", outside),
+					resource.TestCheckResourceAttr(resourceName, "home_page_url", outside),
 					func(*terraform.State) error {
-						if got := testAccAppConfig(t)["accentColor"]; got != outside {
-							return fmt.Errorf("server accentColor = %q after an unrelated update, want %q", got, outside)
+						if got := testAccAppConfig(t)["homePageUrl"]; got != outside {
+							return fmt.Errorf("server homePageUrl = %q after an unrelated update, want %q", got, outside)
 						}
 						return nil
 					},
@@ -540,6 +617,14 @@ data "pocketid_application_config" "test" {
 	server := func(smtp, ldap string) resource.TestCheckFunc {
 		return func(*terraform.State) error {
 			config := testAccAppConfig(t)
+			// Pocket ID 3 reports only that a password is set.
+			if testAccServerAtLeast(t, "3.0.0") {
+				for _, want := range []*string{&smtp, &ldap} {
+					if *want != "" {
+						*want = client.RedactedSecret
+					}
+				}
+			}
 			if config["smtpPassword"] != smtp {
 				return fmt.Errorf("the server's SMTP password is not the expected one")
 			}

@@ -50,7 +50,7 @@ func TestHTTPLogsAndDiagnosticsExcludeCredentials(t *testing.T) {
 			}))
 			defer s.Close()
 			c, _ := NewClient(s.URL, "fixture-token", false, 1)
-			_, err := c.doRequest(ctx, "POST", "/api/oidc/clients/fixture/secrets", secretCreateRequest{Secret: "fixture-secret"})
+			_, err := c.doRequest(ctx, "POST", "/api/admin/clients/fixture/secrets", secretCreateRequest{Secret: "fixture-secret"})
 			require.NotEmpty(t, logs.String())
 			require.NotContains(t, logs.String(), "fixture-token")
 			require.NotContains(t, logs.String(), "fixture-secret")
@@ -67,7 +67,7 @@ func TestHTTPLogsAndDiagnosticsExcludeCredentials(t *testing.T) {
 // key into the returned error or the provider's log.
 func TestHostileServerCannotReflectAPIKey(t *testing.T) {
 	const key = "fixture-api-key-0123456789abcdef"
-	notFound := `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`
+	notFound := `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`
 
 	cases := []struct {
 		name    string
@@ -162,7 +162,7 @@ func TestHostileServerCannotReflectAPIKey(t *testing.T) {
 			require.NoError(t, err)
 			c.retry = retryPolicy{maxAttempts: 2, backoffUnit: time.Millisecond, maxWait: time.Second, maxElapsed: time.Second}
 
-			_, err = c.doRequest(ctx, tc.method, "/api/oidc/clients/fixture", nil)
+			_, err = c.doRequest(ctx, tc.method, "/api/admin/clients/fixture", nil)
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), key)
 			assert.NotContains(t, logs.String(), key)
@@ -243,7 +243,7 @@ func TestRawWireReflectionNeverReachesErrorsOrLogs(t *testing.T) {
 		},
 		"reason phrase on an error": {
 			response: func(k string) string {
-				body := `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`
+				body := `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`
 				return fmt.Sprintf("HTTP/1.1 404 %s\r\nContent-Length: %d\r\n\r\n%s", k, len(body), body)
 			},
 			check: func(t *testing.T, err error) { assert.True(t, IsNotFound(err, ResourceOIDCClient)) },
@@ -274,7 +274,7 @@ func TestRawWireReflectionNeverReachesErrorsOrLogs(t *testing.T) {
 				require.NoError(t, err)
 				c.retry = retryPolicy{maxAttempts: 2, backoffUnit: time.Millisecond, maxWait: time.Second, maxElapsed: 5 * time.Second}
 
-				_, err = c.doRequest(ctx, method, "/api/oidc/clients/fixture", nil)
+				_, err = c.doRequest(ctx, method, "/api/admin/clients/fixture", nil)
 				if tc.check != nil {
 					tc.check(t, err)
 				} else {
@@ -728,7 +728,7 @@ func TestTransportLogsNoURLOrQuery(t *testing.T) {
 	_, err = c.ListAllUsers(ctx, "configured search term")
 	require.NoError(t, err)
 	require.NotEmpty(t, logs.String())
-	assert.Contains(t, logs.String(), "/api/users")
+	assert.Contains(t, logs.String(), "/api/admin/users")
 	for _, hidden := range []string{"basic-auth-secret", "configured", "search", server.Listener.Addr().String()} {
 		assert.NotContains(t, logs.String(), hidden)
 	}
@@ -740,7 +740,7 @@ func TestTransportLogsNoURLOrQuery(t *testing.T) {
 	c.retry = retryPolicy{maxAttempts: 1, backoffUnit: time.Millisecond, maxWait: time.Second, maxElapsed: 5 * time.Second}
 	_, err = c.ListUsersPage(ctx, 0, 0, "configured search term")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "/api/users")
+	assert.Contains(t, err.Error(), "/api/admin/users")
 	for _, hidden := range []string{"basic-auth-secret", "configured", "127.0.0.1"} {
 		assert.NotContains(t, err.Error(), hidden)
 		assert.NotContains(t, logs.String(), hidden)

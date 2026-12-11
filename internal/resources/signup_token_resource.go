@@ -367,7 +367,7 @@ func (r *signupTokenResource) Create(ctx context.Context, req resource.CreateReq
 // token existed, so the answer alone proves nothing; the list does. The error
 // is nil only when the token is confirmed gone.
 func (r *signupTokenResource) deleteSignupTokenConfirmed(ctx context.Context, id string) error {
-	if err := r.client.DeleteSignupToken(ctx, id); err != nil {
+	if err := r.client.DeleteSignupToken(ctx, id); err != nil && !client.IsNotFound(err, client.ResourceSignupToken) {
 		return err
 	}
 	tokens, err := r.client.ListSignupTokens(ctx)
@@ -450,9 +450,9 @@ func (r *signupTokenResource) Delete(ctx context.Context, req resource.DeleteReq
 		return
 	}
 
-	// Pocket ID answers 204 for a token that is already gone, so there is no
-	// not-found to interpret; any error is a real one.
-	if err := r.client.DeleteSignupToken(ctx, state.ID.ValueString()); err != nil {
+	// Pocket ID 2 answers 204 for a token that is already gone; Pocket ID 3
+	// answers its not-found, which is success here too.
+	if err := r.client.DeleteSignupToken(ctx, state.ID.ValueString()); err != nil && !client.IsNotFound(err, client.ResourceSignupToken) {
 		resp.Diagnostics.AddError("Error deleting signup token", "Could not delete signup token "+state.ID.ValueString()+": "+err.Error())
 	}
 }

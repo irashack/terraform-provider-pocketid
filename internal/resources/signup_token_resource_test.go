@@ -111,7 +111,7 @@ func (f *signupFake) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case r.Method == http.MethodPost && r.URL.Path == "/api/signup-tokens":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/admin/signup-tokens":
 		if f.createBody != "" {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(f.createBody))
@@ -136,7 +136,7 @@ func (f *signupFake) serve(w http.ResponseWriter, r *http.Request) {
 		f.tokens = append(f.tokens, tok)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(tok)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/signup-tokens":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/admin/signup-tokens":
 		data := f.tokens
 		if data == nil {
 			data = []map[string]any{}
@@ -145,8 +145,8 @@ func (f *signupFake) serve(w http.ResponseWriter, r *http.Request) {
 			"data":       data,
 			"pagination": map[string]any{"totalPages": 1, "totalItems": len(data), "currentPage": 1, "itemsPerPage": 100},
 		})
-	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/signup-tokens/"):
-		id := strings.TrimPrefix(r.URL.Path, "/api/signup-tokens/")
+	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/admin/signup-tokens/"):
+		id := strings.TrimPrefix(r.URL.Path, "/api/admin/signup-tokens/")
 		for i, tok := range f.tokens {
 			if tok["id"] == id && !f.keepOnDelete {
 				f.tokens = append(f.tokens[:i], f.tokens[i+1:]...)
@@ -318,7 +318,7 @@ func TestSignupTokenResource_CreateDeletesATokenWhoseGroupPocketIDIgnored(t *tes
 	require.Len(t, mutations, 2, "one creation and one deletion, nothing repeated")
 	assert.Equal(t, http.MethodPost, mutations[0].Method)
 	assert.Equal(t, http.MethodDelete, mutations[1].Method)
-	assert.Equal(t, "/api/signup-tokens/55555555-5555-4555-8555-000000000001", mutations[1].Path)
+	assert.Equal(t, "/api/admin/signup-tokens/55555555-5555-4555-8555-000000000001", mutations[1].Path)
 	assert.Empty(t, fake.tokens, "the token must be gone from Pocket ID")
 	assert.True(t, resp.State.Raw.IsNull(), "a confirmed deletion leaves nothing in state")
 
@@ -520,7 +520,7 @@ func TestSignupTokenResource_CreateDeletesATokenWhoseAnswerCarriesTheKey(t *test
 		mutations := fake.mutations()
 		require.Len(t, mutations, 2, "one creation and one deletion")
 		assert.Equal(t, http.MethodDelete, mutations[1].Method)
-		assert.Equal(t, "/api/signup-tokens/"+signupTestTokenID, mutations[1].Path)
+		assert.Equal(t, "/api/admin/signup-tokens/"+signupTestTokenID, mutations[1].Path)
 		assert.True(t, resp.State.Raw.IsNull())
 		detail := signupDiagnosticText(resp)
 		assert.Contains(t, detail, "carried a value the provider cannot use")
@@ -594,7 +594,7 @@ func TestSignupTokenResource_CreateDeletesATokenWhoseAnswerHadNoValue(t *testing
 	mutations := fake.mutations()
 	require.Len(t, mutations, 2)
 	assert.Equal(t, http.MethodDelete, mutations[1].Method)
-	assert.Equal(t, "/api/signup-tokens/"+signupTestTokenID, mutations[1].Path)
+	assert.Equal(t, "/api/admin/signup-tokens/"+signupTestTokenID, mutations[1].Path)
 	assert.True(t, resp.State.Raw.IsNull())
 	assert.Contains(t, signupDiagnosticText(resp), "did not carry the token value")
 }
@@ -733,7 +733,7 @@ func TestSignupTokenResource_DeleteDeletesTheToken(t *testing.T) {
 	mutations := fake.mutations()
 	require.Len(t, mutations, 1)
 	assert.Equal(t, http.MethodDelete, mutations[0].Method)
-	assert.Equal(t, "/api/signup-tokens/"+signupTestTokenID, mutations[0].Path)
+	assert.Equal(t, "/api/admin/signup-tokens/"+signupTestTokenID, mutations[0].Path)
 }
 
 // Pocket ID answers 204 for a token that is gone (expired and purged), so

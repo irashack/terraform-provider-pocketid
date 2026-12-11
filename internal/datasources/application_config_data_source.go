@@ -93,6 +93,17 @@ type applicationConfigDataSourceModel struct {
 	EmailLoginNotificationMode    types.String `tfsdk:"email_login_notification_mode"`
 	EmailVerificationEnabled      types.String `tfsdk:"email_verification_enabled"`
 	EmailVerification             types.String `tfsdk:"email_verification"`
+
+	// Pocket ID 3 settings; null on older servers.
+	AutoCreateClientSecret          types.String `tfsdk:"auto_create_client_secret"`
+	SmtpEnabled                     types.String `tfsdk:"smtp_enabled"`
+	EmailLoginCodes                 types.String `tfsdk:"email_login_codes"`
+	EmailLoginCodesForAdmins        types.String `tfsdk:"email_login_codes_for_admins"`
+	DeviceLoginEnabled              types.String `tfsdk:"device_login_enabled"`
+	WebauthnAttestation             types.String `tfsdk:"webauthn_attestation"`
+	LdapAllowProfilePictureOverride types.String `tfsdk:"ldap_allow_profile_picture_override"`
+	LdapAttributeUserLanguage       types.String `tfsdk:"ldap_attribute_user_language"`
+	EnabledFeatures                 types.String `tfsdk:"enabled_features"`
 }
 
 func computedString(description string, sensitive bool) schema.StringAttribute {
@@ -131,12 +142,12 @@ func (d *applicationConfigDataSource) Schema(_ context.Context, _ datasource.Sch
 			"session_duration":              computedString("Session duration in minutes.", false),
 			"home_page_url":                 computedString("URL of the application home page.", false),
 			"emails_verified":               computedString("Whether user emails are considered verified.", false),
-			"disable_animations":            computedString("Whether UI animations are disabled.", false),
+			"disable_animations":            computedString("Whether UI animations are disabled. Null on Pocket ID 3.0.0 or later, which removed the setting.", false),
 			"allow_own_account_edit":        computedString("Whether users can edit their own account.", false),
 			"allow_user_signups":            computedString("User signup mode.", false),
 			"signup_default_user_group_ids": computedString("JSON array of the user group IDs every new user is added to.", false),
 			"signup_default_custom_claims":  computedString("JSON array of the custom claims every new user gets, as objects with string \"key\" and \"value\" properties.", false),
-			"accent_color":                  computedString("Accent color used in the UI.", false),
+			"accent_color":                  computedString("Accent color used in the UI. Null on Pocket ID 3.0.0 or later, which removed the setting.", false),
 			"require_user_email":            computedString("Whether a user email is required.", false),
 
 			"webauthn_user_verification":        computedString("Passkey user verification: required or preferred.", false),
@@ -151,9 +162,9 @@ func (d *applicationConfigDataSource) Schema(_ context.Context, _ datasource.Sch
 			"smtp_tls":              computedString("SMTP TLS mode.", false),
 			"smtp_skip_cert_verify": computedString("Whether SMTP certificate verification is skipped.", false),
 
-			"email_one_time_access_as_admin_enabled":           computedString("Whether admins can use one-time access email links.", false),
-			"email_one_time_access_as_unauthenticated_enabled": computedString("Whether unauthenticated users can request one-time access email links.", false),
-			"email_api_key_expiration_enabled":                 computedString("Whether API key expiration emails are enabled.", false),
+			"email_one_time_access_as_admin_enabled":           computedString("Whether admins can use one-time access email links. Null on Pocket ID 3.0.0 or later, which removed the setting.", false),
+			"email_one_time_access_as_unauthenticated_enabled": computedString("Whether unauthenticated users can request one-time access email links. Null on Pocket ID 3.0.0 or later, which removed the setting.", false),
+			"email_api_key_expiration_enabled":                 computedString("Whether API key expiration emails are enabled. Null on Pocket ID 3.0.0 or later, which removed the setting.", false),
 
 			"ldap_enabled":                           computedString("Whether LDAP integration is enabled.", false),
 			"ldap_url":                               computedString("LDAP server URL.", false),
@@ -175,11 +186,20 @@ func (d *applicationConfigDataSource) Schema(_ context.Context, _ datasource.Sch
 			"ldap_admin_group_name":                  computedString("LDAP group name granting admin privileges.", false),
 			"ldap_soft_delete_users":                 computedString("Whether users removed from LDAP are soft-deleted.", false),
 
-			"email_login_notification_enabled": deprecatedComputedString("Whether login notification emails are enabled. Null on Pocket ID 2.19.0 or later, which replaced the setting with email_login_notification_mode.", "email_login_notification_mode"),
-			"email_login_notification_mode":    computedString("When users are e-mailed about a sign-in: \"disabled\", \"always\", \"ipAndUserAgent\" or \"browserRecognition\". Null on a server before Pocket ID 2.19.0, which has email_login_notification_enabled instead.", false),
-			"email_verification_enabled":       deprecatedComputedString("Whether email verification is enabled. Null on Pocket ID 2.19.0 or later, which replaced the setting with email_verification.", "email_verification"),
-			"email_verification":               computedString("Whether users verify their e-mail address: \"disabled\", \"optional\" or \"required\". Null on a server before Pocket ID 2.19.0, which has email_verification_enabled instead.", false),
-			"auto_create_oidc_client_secret":   computedString("Whether Pocket ID creates a client secret of its own when a confidential OIDC client is created. Null on a server before Pocket ID 2.17.0, which does not have the setting.", false),
+			"email_login_notification_enabled":    deprecatedComputedString("Whether login notification emails are enabled. Null on Pocket ID 2.19.0 or later, which replaced the setting with email_login_notification_mode.", "email_login_notification_mode"),
+			"email_login_notification_mode":       computedString("When users are e-mailed about a sign-in: \"disabled\", \"always\", \"ipAndUserAgent\" or \"browserRecognition\". Null on a server before Pocket ID 2.19.0, which has email_login_notification_enabled instead, and on Pocket ID 3, where each user chooses.", false),
+			"email_verification_enabled":          deprecatedComputedString("Whether email verification is enabled. Null on Pocket ID 2.19.0 or later, which replaced the setting with email_verification.", "email_verification"),
+			"email_verification":                  computedString("Whether users verify their e-mail address: \"disabled\", \"optional\" or \"required\". Null on a server before Pocket ID 2.19.0, which has email_verification_enabled instead.", false),
+			"auto_create_oidc_client_secret":      computedString("Whether Pocket ID creates a client secret of its own when a confidential OIDC client is created. Null on a server before Pocket ID 2.17.0 and on Pocket ID 3, which renamed it auto_create_client_secret.", false),
+			"auto_create_client_secret":           computedString("Whether Pocket ID creates a client secret of its own when a confidential client is created. Null on a server before Pocket ID 3.0.0.", false),
+			"smtp_enabled":                        computedString("Whether Pocket ID sends e-mail at all. Null on a server before Pocket ID 3.0.0.", false),
+			"email_login_codes":                   computedString("Whether users can ask for a login code by e-mail: \"disabled\", \"enabled\" or \"optIn\". Null on a server before Pocket ID 3.0.0.", false),
+			"email_login_codes_for_admins":        computedString("Whether administrators can ask for a login code by e-mail too. Null on a server before Pocket ID 3.0.0.", false),
+			"device_login_enabled":                computedString("Whether clients may use the device authorization flow. Null on a server before Pocket ID 3.0.0.", false),
+			"webauthn_attestation":                computedString("Which attestation a new passkey must have: \"none\", \"verified\", \"l1\", \"l2\" or \"l3\". Null on a server before Pocket ID 3.0.0.", false),
+			"ldap_allow_profile_picture_override": computedString("Whether users synchronized from LDAP may replace their profile picture. Null on a server before Pocket ID 3.0.0.", false),
+			"ldap_attribute_user_language":        computedString("LDAP attribute for the user preferred language. Null on a server before Pocket ID 3.0.0.", false),
+			"enabled_features":                    computedString("JSON array of the optional features shown in the admin UI. Null on a server before Pocket ID 3.0.0.", false),
 		},
 	}
 }
@@ -222,12 +242,12 @@ func (d *applicationConfigDataSource) Read(ctx context.Context, _ datasource.Rea
 		SessionDuration:           types.StringValue(cfg.SessionDuration),
 		HomePageURL:               types.StringValue(cfg.HomePageURL),
 		EmailsVerified:            types.StringValue(cfg.EmailsVerified),
-		DisableAnimations:         types.StringValue(cfg.DisableAnimations),
+		DisableAnimations:         types.StringPointerValue(cfg.DisableAnimations),
 		AllowOwnAccountEdit:       types.StringValue(cfg.AllowOwnAccountEdit),
 		AllowUserSignups:          types.StringValue(cfg.AllowUserSignups),
 		SignupDefaultUserGroupIDs: types.StringValue(cfg.SignupDefaultUserGroupIDs),
 		SignupDefaultCustomClaims: types.StringValue(cfg.SignupDefaultCustomClaims),
-		AccentColor:               types.StringValue(cfg.AccentColor),
+		AccentColor:               types.StringPointerValue(cfg.AccentColor),
 		RequireUserEmail:          types.StringValue(cfg.RequireUserEmail),
 
 		WebauthnUserVerification:        types.StringValue(cfg.WebauthnUserVerification),
@@ -242,9 +262,9 @@ func (d *applicationConfigDataSource) Read(ctx context.Context, _ datasource.Rea
 		SmtpTls:            types.StringValue(cfg.SmtpTls),
 		SmtpSkipCertVerify: types.StringValue(cfg.SmtpSkipCertVerify),
 
-		EmailOneTimeAccessAsAdminEnabled:           types.StringValue(cfg.EmailOneTimeAccessAsAdminEnabled),
-		EmailOneTimeAccessAsUnauthenticatedEnabled: types.StringValue(cfg.EmailOneTimeAccessAsUnauthenticatedEnabled),
-		EmailApiKeyExpirationEnabled:               types.StringValue(cfg.EmailApiKeyExpirationEnabled),
+		EmailOneTimeAccessAsAdminEnabled:           types.StringPointerValue(cfg.EmailOneTimeAccessAsAdminEnabled),
+		EmailOneTimeAccessAsUnauthenticatedEnabled: types.StringPointerValue(cfg.EmailOneTimeAccessAsUnauthenticatedEnabled),
+		EmailApiKeyExpirationEnabled:               types.StringPointerValue(cfg.EmailApiKeyExpirationEnabled),
 
 		LdapEnabled:                        types.StringValue(cfg.LdapEnabled),
 		LdapUrl:                            types.StringValue(cfg.LdapUrl),
@@ -268,10 +288,19 @@ func (d *applicationConfigDataSource) Read(ctx context.Context, _ datasource.Rea
 
 		AutoCreateOIDCClientSecret: types.StringPointerValue(cfg.AutoCreateOIDCClientSecret),
 
-		EmailLoginNotificationEnabled: types.StringPointerValue(cfg.EmailLoginNotificationEnabled),
-		EmailLoginNotificationMode:    types.StringPointerValue(cfg.EmailLoginNotificationMode),
-		EmailVerificationEnabled:      types.StringPointerValue(cfg.EmailVerificationEnabled),
-		EmailVerification:             types.StringPointerValue(cfg.EmailVerification),
+		EmailLoginNotificationEnabled:   types.StringPointerValue(cfg.EmailLoginNotificationEnabled),
+		EmailLoginNotificationMode:      types.StringPointerValue(cfg.EmailLoginNotificationMode),
+		EmailVerificationEnabled:        types.StringPointerValue(cfg.EmailVerificationEnabled),
+		EmailVerification:               types.StringPointerValue(cfg.EmailVerification),
+		AutoCreateClientSecret:          types.StringPointerValue(cfg.AutoCreateClientSecret),
+		SmtpEnabled:                     types.StringPointerValue(cfg.SmtpEnabled),
+		EmailLoginCodes:                 types.StringPointerValue(cfg.EmailLoginCodes),
+		EmailLoginCodesForAdmins:        types.StringPointerValue(cfg.EmailLoginCodesForAdmins),
+		DeviceLoginEnabled:              types.StringPointerValue(cfg.DeviceLoginEnabled),
+		WebauthnAttestation:             types.StringPointerValue(cfg.WebauthnAttestation),
+		LdapAllowProfilePictureOverride: types.StringPointerValue(cfg.LdapAllowProfilePictureOverride),
+		LdapAttributeUserLanguage:       types.StringPointerValue(cfg.LdapAttributeUserLanguage),
+		EnabledFeatures:                 types.StringPointerValue(cfg.EnabledFeatures),
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

@@ -131,7 +131,7 @@ func TestClientUpdateGenerateSecretOff(t *testing.T) {
 				tc.secrets(fake)
 			}
 			if tc.deleteFail != 0 {
-				fake.fail["DELETE /api/oidc/clients/c1/secrets/"+heldID] = tc.deleteFail
+				fake.fail["DELETE /api/admin/clients/c1/secrets/"+heldID] = tc.deleteFail
 			}
 			r := &clientResource{client: fake.start()}
 			prior := managedModel()
@@ -145,13 +145,13 @@ func TestClientUpdateGenerateSecretOff(t *testing.T) {
 
 			resp, after := runUpdate(t, r, prior, planned, configOf(planned))
 			requireNoSecret(t, resp.Diagnostics)
-			assert.Equal(t, tc.wantPuts, fake.called("PUT /api/oidc/clients/c1"))
+			assert.Equal(t, tc.wantPuts, fake.called("PUT /api/admin/clients/c1"))
 			deletes := 0
 			for _, call := range fake.mutations() {
-				if call == "DELETE /api/oidc/clients/c1/secrets/"+heldID {
+				if call == "DELETE /api/admin/clients/c1/secrets/"+heldID {
 					deletes++
 				} else {
-					assert.Equal(t, "PUT /api/oidc/clients/c1", call, "only the held secret is revoked")
+					assert.Equal(t, "PUT /api/admin/clients/c1", call, "only the held secret is revoked")
 				}
 			}
 			assert.Equal(t, tc.wantDelete, deletes == 1)
@@ -195,7 +195,7 @@ func TestClientUpdateGenerateSecretOn(t *testing.T) {
 			fake := managedFake(t, "2.16.0")
 			fake.secrets = nil
 			if tc.fail != 0 {
-				fake.fail["POST /api/oidc/clients/c1/secrets"] = tc.fail
+				fake.fail["POST /api/admin/clients/c1/secrets"] = tc.fail
 			}
 			r := &clientResource{client: fake.start()}
 			prior := managedModel()
@@ -207,7 +207,7 @@ func TestClientUpdateGenerateSecretOn(t *testing.T) {
 
 			resp, after := runUpdate(t, r, prior, planned, configOf(planned))
 			requireNoSecret(t, resp.Diagnostics)
-			assert.Equal(t, 1, fake.called("POST /api/oidc/clients/c1/secrets"), "never retried")
+			assert.Equal(t, 1, fake.called("POST /api/admin/clients/c1/secrets"), "never retried")
 			if tc.wantErr == "" {
 				require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 				assert.Equal(t, "gen1synthetic-generated-secret-value", after.ClientSecret.ValueString())
@@ -249,12 +249,12 @@ func TestClientReadFillsSecretAttributes(t *testing.T) {
 			assert.Equal(t, types.BoolValue(true), after.GenerateSecret)
 			assert.Equal(t, tc.want, after.ClientSecretID)
 			assert.Equal(t, prior.ClientSecret, after.ClientSecret)
-			assert.Equal(t, tc.lists, fake.called("GET /api/oidc/clients/c1/secrets"))
+			assert.Equal(t, tc.lists, fake.called("GET /api/admin/clients/c1/secrets"))
 
 			// Once recorded (or for a client without a secret), no list is needed.
 			_, again := runRead(t, r, after)
 			if !tc.want.IsNull() {
-				assert.Equal(t, tc.lists, fake.called("GET /api/oidc/clients/c1/secrets"))
+				assert.Equal(t, tc.lists, fake.called("GET /api/admin/clients/c1/secrets"))
 			}
 			assert.Equal(t, tc.want, again.ClientSecretID)
 		})
@@ -283,8 +283,8 @@ func TestClientCreateWithoutSecret(t *testing.T) {
 	assert.True(t, after.ClientSecret.IsNull())
 	assert.True(t, after.ClientSecretID.IsNull())
 	assert.Empty(t, fake.secrets, "the server-created secret is revoked and none is generated")
-	assert.Zero(t, fake.called("POST /api/oidc/clients/"+generatedClientID+"/secrets"))
-	assert.Equal(t, 1, fake.called("DELETE /api/oidc/clients/"+generatedClientID+"/secrets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"))
+	assert.Zero(t, fake.called("POST /api/admin/clients/"+generatedClientID+"/secrets"))
+	assert.Equal(t, 1, fake.called("DELETE /api/admin/clients/"+generatedClientID+"/secrets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"))
 }
 
 // A generated secret's ID is recorded with its value.
@@ -341,7 +341,7 @@ func TestClientCreateKeepsTheIDOfAnAnswerCarryingTheKey(t *testing.T) {
 			assert.Equal(t, "fixture", after.Name.ValueString(), "the planned name, not the answer's")
 			assert.True(t, after.UnresolvedCreation.IsNull(), "a create Pocket ID answered is this create's, not unresolved")
 			assert.True(t, after.ClientSecret.IsNull())
-			assert.Zero(t, fake.called("POST /api/oidc/clients/"+id+"/secrets"), "no secret step runs")
+			assert.Zero(t, fake.called("POST /api/admin/clients/"+id+"/secrets"), "no secret step runs")
 		})
 	}
 }
@@ -367,7 +367,7 @@ func TestClientCreateNeverTouchesAnotherClientNamedByTheAnswer(t *testing.T) {
 			resp := resource.CreateResponse{State: tfsdk.State{Schema: s}}
 			r.Create(ctx, resource.CreateRequest{Plan: plan}, &resp)
 			require.True(t, resp.Diagnostics.HasError())
-			assert.Equal(t, []string{"POST /api/oidc/clients"}, fake.mutations(), "nothing else is written")
+			assert.Equal(t, []string{"POST /api/admin/clients"}, fake.mutations(), "nothing else is written")
 			var after clientResourceModel
 			require.False(t, resp.State.Get(ctx, &after).HasError())
 			assert.Equal(t, "my-app", after.ID.ValueString(), "only the chosen ID is tracked")

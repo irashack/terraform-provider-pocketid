@@ -38,7 +38,7 @@ func testAccCheckServerRestricted(want bool) resource.TestCheckFunc {
 			Restricted bool `json:"isGroupRestricted"`
 		}
 		id := s.RootModule().Resources["pocketid_client.test"].Primary.ID
-		if status, err := testAccAPI("GET", "/api/oidc/clients/"+id, nil, &got); err != nil || status != http.StatusOK {
+		if status, err := testAccAPI("GET", "/api/admin/clients/"+id, nil, &got); err != nil || status != http.StatusOK {
 			return fmt.Errorf("client read failed: HTTP %d %v", status, err)
 		}
 		if got.Restricted != want {

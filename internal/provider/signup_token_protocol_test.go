@@ -34,7 +34,7 @@ func signupProtocolSet(ids ...string) []tftypes.Value {
 func TestSignupToken_ExpiredTokenPlansEmpty(t *testing.T) {
 	ctx := context.Background()
 	server, schemas := scimSignupProtocolServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/signup-tokens" {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/admin/signup-tokens" {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"data":       []any{},

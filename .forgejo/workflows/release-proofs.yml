@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        pocketid: ['2.18.0', '2.19.3']
+        pocketid: ['3.0.0']
     steps:
       - name: Check out
         env:
@@ -174,9 +174,19 @@ jobs:
         run: |
           set -euo pipefail
           fixture() { python3 scripts/disposable-pocketid.py "$POCKETID_VERSION" -- python3 "$@"; }
+          # Provider 3.x cannot reach a Pocket ID 3 server (its admin API
+          # moved), so the in-place upgrade proofs start from 4.0.0 on. The
+          # 3.x to 4.0.0 upgrade goes with the server's own upgrade from 2.x:
+          # TESTING.md, "Upgrading across Pocket ID 3".
+          upgrades=true
+          case "$OLD_VERSION" in 0.*|1.*|2.*|3.*) upgrades=false ;; esac
           for tool in terraform tofu; do
             echo "lifecycle.py with $tool"
             fixture tests/native/lifecycle.py "$tool" "$PROOF_MIRROR" "$VERSION"
+            if [ "$upgrades" = false ]; then
+              echo "upgrade proofs skipped: $OLD_VERSION cannot reach Pocket ID $POCKETID_VERSION"
+              continue
+            fi
             echo "upgrade.py with $tool from $OLD_VERSION"
             fixture tests/native/upgrade.py "$tool" "$PROOF_OLD_ARCHIVE" "$PROOF_NEW_BINARY"
             echo "application_config.py with $tool from $OLD_VERSION"

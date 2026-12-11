@@ -7,7 +7,7 @@ import (
 )
 
 // SetGroupMembers replaces the whole membership of a group with userIDs, through
-// PUT /api/user-groups/{id}/users, and returns the IDs of the users the group
+// PUT /api/admin/user-groups/{id}/users, and returns the IDs of the users the group
 // holds afterwards as the server's response reports them.
 //
 // Pocket ID keeps only the requested IDs that name an existing user and drops
@@ -37,7 +37,7 @@ func (c *Client) SetGroupMembers(ctx context.Context, groupID string, userIDs []
 	if err := c.checkRequestIDs("user", userIDs...); err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/user-groups/"+id+"/users", groupMembersRequest{UserIDs: userIDs})
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/user-groups/"+id+"/users", groupMembersRequest{UserIDs: userIDs})
 	if err != nil {
 		return nil, err
 	}

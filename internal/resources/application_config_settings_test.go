@@ -60,9 +60,9 @@ func TestAppConfigSettingsMatchModelAndClient(t *testing.T) {
 		assert.True(t, seenAttributes[tag], "model field %s has no setting", tag)
 	}
 	// Pocket ID 2.17.0's AppConfigUpdateDto has 48 keys; 2.19.0 replaced two
-	// of them with two others, and the two it replaced remain here for older
-	// servers.
-	assert.Len(t, appConfigSettings, 50)
+	// of them with two others, and Pocket ID 3 removed six and added nine.
+	// The removed ones remain here for older servers.
+	assert.Len(t, appConfigSettings, 59)
 }
 
 // The patterns that do not compile do parse with net/url: only the

@@ -10,6 +10,7 @@ type UserGroup struct {
 	ID           string        `json:"id,omitempty"`
 	Name         string        `json:"name"`
 	FriendlyName string        `json:"friendlyName"`
+	Notes        string        `json:"notes,omitempty"`
 	Users        []User        `json:"users,omitempty"`
 	UserCount    int           `json:"userCount,omitempty"`
 	CustomClaims []CustomClaim `json:"customClaims,omitempty"`
@@ -21,11 +22,13 @@ type UserGroup struct {
 type UserGroupCreateRequest struct {
 	Name         string `json:"name"`
 	FriendlyName string `json:"friendlyName"`
+	// Notes are replaced by every update (Pocket ID 3); "" removes them.
+	Notes string `json:"notes"`
 }
 
 // CreateUserGroup creates a new user group
 func (c *Client) CreateUserGroup(ctx context.Context, group *UserGroupCreateRequest) (*UserGroup, error) {
-	body, err := c.doRequest(ctx, "POST", "/api/user-groups", group)
+	body, err := c.doRequest(ctx, "POST", "/api/admin/user-groups", group)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +62,7 @@ func (c *Client) GetUserGroup(ctx context.Context, groupID string) (*UserGroup, 
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/user-groups/"+id, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/user-groups/"+id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +84,7 @@ func (c *Client) UpdateUserGroup(ctx context.Context, groupID string, group *Use
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/user-groups/"+id, group)
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/user-groups/"+id, group)
 	if err != nil {
 		return nil, err
 	}
@@ -103,14 +106,14 @@ func (c *Client) DeleteUserGroup(ctx context.Context, groupID string) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.doRequest(ctx, "DELETE", "/api/user-groups/"+id, nil)
+	_, err = c.doRequest(ctx, "DELETE", "/api/admin/user-groups/"+id, nil)
 	return err
 }
 
 // ListUserGroups returns every user group, following all pages of
-// GET /api/user-groups (see listAll).
+// GET /api/admin/user-groups (see listAll).
 func (c *Client) ListUserGroups(ctx context.Context) ([]UserGroup, error) {
-	groups, err := listAll(ctx, c, "user groups", "/api/user-groups", nil, func(group UserGroup) string { return group.ID })
+	groups, err := listAll(ctx, c, "user groups", "/api/admin/user-groups", nil, func(group UserGroup) string { return group.ID })
 	if err != nil {
 		return nil, err
 	}

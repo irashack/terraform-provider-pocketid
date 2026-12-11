@@ -4,14 +4,14 @@ page_title: "pocketid_scim_service_provider Resource - terraform-provider-pocket
 subcategory: ""
 description: |-
   Manages the SCIM service provider configuration for an OIDC client in Pocket-ID. This enables Pocket-ID to provision users and groups to an external service via SCIM. Each OIDC client may have a single SCIM service provider configuration.
-  Import with the OIDC client ID (<client_id>) for a configuration that uses token: the first refresh stores the bearer token Pocket-ID holds in the state, so that it can be compared with the configuration. For a configuration that uses token_wo, import with <client_id>,token_wo_version=<version> instead, using the same version as the configuration: the version is set before the first refresh, which then never stores the token.
+  Import with the OIDC client ID (<client_id>) for a configuration that uses token: Pocket ID never returns the token, so the first apply after the import sends the configured token again. For a configuration that uses token_wo, import with <client_id>,token_wo_version=<version> instead, using the same version as the configuration: the token Pocket ID holds is then kept until the version changes.
 ---
 
 # pocketid_scim_service_provider (Resource)
 
 Manages the SCIM service provider configuration for an OIDC client in Pocket-ID. This enables Pocket-ID to provision users and groups to an external service via SCIM. Each OIDC client may have a single SCIM service provider configuration.
 
-Import with the OIDC client ID (`<client_id>`) for a configuration that uses `token`: the first refresh stores the bearer token Pocket-ID holds in the state, so that it can be compared with the configuration. For a configuration that uses `token_wo`, import with `<client_id>,token_wo_version=<version>` instead, using the same version as the configuration: the version is set before the first refresh, which then never stores the token.
+Import with the OIDC client ID (`<client_id>`) for a configuration that uses `token`: Pocket ID never returns the token, so the first apply after the import sends the configured token again. For a configuration that uses `token_wo`, import with `<client_id>,token_wo_version=<version>` instead, using the same version as the configuration: the token Pocket ID holds is then kept until the version changes.
 
 ## Example Usage
 
@@ -79,8 +79,10 @@ resource "pocketid_scim_service_provider" "write_only" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `token` (String, Sensitive) The bearer token used to authenticate against the SCIM endpoint. This value is sensitive. The configuration is authoritative: leaving it out (or setting it to an empty string) configures no token, and a token that was set or cleared outside Terraform shows as a change on the next plan.
-- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only variant of `token`: the bearer token used to authenticate against the SCIM endpoint, sent to Pocket ID but never stored in the plan or the state, so it can come from an ephemeral resource. It is sent when the resource is created and whenever `token_wo_version` changes; any other update keeps the token Pocket ID already holds. Because the state holds no token, a token that is changed or cleared outside Terraform is not detected: change `token_wo_version` to send the token again. Conflicts with `token`. Requires Terraform or OpenTofu 1.11 or later.
+- `disabled` (Boolean) Whether synchronization to this SCIM service provider is paused. Kept as the server holds it when not set.
+- `skip_cert_verify` (Boolean) Whether Pocket ID skips verifying the SCIM endpoint's TLS certificate. Kept as the server holds it when not set.
+- `token` (String, Sensitive) The bearer token used to authenticate against the SCIM endpoint. This value is sensitive. The configuration is authoritative: leaving it out (or setting it to an empty string) configures no token. Pocket ID never returns the token, only whether one is stored, so a token cleared outside Terraform shows as a change on the next plan, but one changed outside Terraform does not.
+- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only variant of `token`: the bearer token used to authenticate against the SCIM endpoint, sent to Pocket ID but never stored in the plan or the state, so it can come from an ephemeral resource. It is sent when the resource is created, whenever `token_wo_version` changes, and when `endpoint` changes (Pocket ID asks for the token again then); any other update keeps the token Pocket ID already holds. Because the state holds no token, a token that is changed or cleared outside Terraform is not detected: change `token_wo_version` to send the token again. Conflicts with `token`. Requires Terraform or OpenTofu 1.11 or later.
 - `token_wo_version` (String) A value you change to make the provider send `token_wo` again, for example a rotation date or a version label. Required with `token_wo`.
 
 ### Read-Only

@@ -37,7 +37,7 @@ const (
 	apiAccessTestWrite       = "00000000-0000-4000-8000-0000000000b2"
 	apiAccessTestClient      = "app"
 	// apiAccessTestClientGone is Pocket ID's not-found error for an OIDC client.
-	apiAccessTestClientGone = `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"},"request_id":"r"}`
+	apiAccessTestClientGone = `{"error":"Client not found","code":"not_found","details":{"resource":"Client"},"request_id":"r"}`
 )
 
 // apiAccessTestPocketID is an in-memory Pocket ID holding one API (with
@@ -112,13 +112,13 @@ func (f *apiAccessTestPocketID) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = fmt.Fprintf(w, `{"currentVersion":%q}`, f.version)
 		return
-	case "/api/apis/" + apiAccessTestAPI:
+	case "/api/admin/apis/" + apiAccessTestAPI:
 		route = r.Method + " api"
-	case "/api/oidc/clients/" + apiAccessTestClient:
+	case "/api/admin/clients/" + apiAccessTestClient:
 		route = r.Method + " client"
-	case "/api/apis/" + apiAccessTestAPI + "/clients/" + apiAccessTestClient:
+	case "/api/admin/apis/" + apiAccessTestAPI + "/clients/" + apiAccessTestClient:
 		route = r.Method + " grant"
-	case "/api/api-access/" + apiAccessTestClient + "/apis":
+	case "/api/admin/api-access/" + apiAccessTestClient + "/apis":
 		route = r.Method + " grants"
 	default:
 		f.t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -1102,7 +1102,7 @@ func TestAPIClientAccessDelete(t *testing.T) {
 					_, _ = fmt.Fprint(w, `{"currentVersion":"2.14.0"}`)
 					return
 				}
-				assert.Equal(t, "DELETE /api/apis/"+apiAccessTestAPI+"/clients/"+apiAccessTestClient, r.Method+" "+r.URL.Path)
+				assert.Equal(t, "DELETE /api/admin/apis/"+apiAccessTestAPI+"/clients/"+apiAccessTestClient, r.Method+" "+r.URL.Path)
 				w.WriteHeader(tc.status)
 				_, _ = fmt.Fprint(w, tc.body)
 			}))

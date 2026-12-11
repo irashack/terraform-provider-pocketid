@@ -28,7 +28,7 @@ func appConfigVariables() []client.AppConfigVariable {
 func TestGetApplicationConfig(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
-		assert.Equal(t, "/api/application-configuration/all", r.URL.Path)
+		assert.Equal(t, "/api/admin/application-configuration", r.URL.Path)
 		assert.Equal(t, "test-token", r.Header.Get("X-API-KEY"))
 
 		w.Header().Set("Content-Type", "application/json")
@@ -48,8 +48,10 @@ func TestGetApplicationConfig(t *testing.T) {
 	assert.Equal(t, "s3cret", cfg.SmtpPassword)
 	assert.Equal(t, "true", cfg.LdapEnabled)
 	assert.Equal(t, "ldapsecret", cfg.LdapBindPassword)
-	// Keys not present in the response stay at their zero value.
-	assert.Equal(t, "", cfg.AccentColor)
+	// Keys not present in the response stay at their zero value; a setting
+	// only some releases have stays nil.
+	assert.Equal(t, "", cfg.SmtpHost)
+	assert.Nil(t, cfg.AccentColor)
 }
 
 func TestUpdateApplicationConfig(t *testing.T) {
@@ -57,7 +59,7 @@ func TestUpdateApplicationConfig(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPut, r.Method)
-		assert.Equal(t, "/api/application-configuration", r.URL.Path)
+		assert.Equal(t, "/api/admin/application-configuration", r.URL.Path)
 
 		body, err := io.ReadAll(r.Body)
 		require.NoError(t, err)

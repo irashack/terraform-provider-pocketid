@@ -46,7 +46,7 @@ GUARDED_ISSUER = "https://guarded.example.invalid"  # an administrator protects 
 
 
 def api(method="GET", body=None):
-    req = urllib.request.Request(base+"/api/oidc/clients/"+cid, method=method,
+    req = urllib.request.Request(base+"/api/admin/clients/"+cid, method=method,
         headers={"X-API-KEY": os.environ["POCKETID_API_TOKEN"], "Content-Type": "application/json"},
         data=json.dumps(body).encode() if body is not None else None)
     with urllib.request.urlopen(req, timeout=15) as response:
@@ -54,7 +54,7 @@ def api(method="GET", body=None):
 
 
 def secret_count():
-    req = urllib.request.Request(base+"/api/oidc/clients/"+cid+"/secrets",
+    req = urllib.request.Request(base+"/api/admin/clients/"+cid+"/secrets",
         headers={"X-API-KEY": os.environ["POCKETID_API_TOKEN"]})
     with urllib.request.urlopen(req, timeout=15) as response:
         return len(json.load(response) or [])

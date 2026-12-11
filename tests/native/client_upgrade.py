@@ -69,7 +69,7 @@ def api_put(path, body):
 
 
 def secrets_of(cid):
-    return api("/api/oidc/clients/" + cid + "/secrets") or []
+    return api("/api/admin/clients/" + cid + "/secrets") or []
 
 
 with tempfile.TemporaryDirectory(prefix="pocketid-client-upgrade-") as tmp:
@@ -155,7 +155,7 @@ resource "pocketid_client" "generated" {
         return {r["name"]: r["values"] for r in resources if r["type"] == "pocketid_client"}
 
     def restriction(cid):
-        client = api("/api/oidc/clients/" + cid)
+        client = api("/api/admin/clients/" + cid)
         return client["isGroupRestricted"], sorted(g["id"] for g in client.get("allowedUserGroups") or [])
 
     # 1. The released provider creates the clients, then makes one
@@ -214,7 +214,7 @@ resource "pocketid_client" "generated" {
     assert restriction(HOMELAB) == home_restriction, "the group restriction changed"
     current = state()
     assert current["home"]["id"] == HOMELAB and current["home"]["client_secret"] is None and current["home"]["client_secret_id"] is None
-    assert api("/api/oidc/clients/" + HOMELAB).get("launchURL") == "https://home.example.invalid"
+    assert api("/api/admin/clients/" + HOMELAB).get("launchURL") == "https://home.example.invalid"
     assert sorted(s["id"] for s in secrets_of(FLIPPED)) == flipped_secrets, "the public client's secret was revoked"
     assert current["flipped"]["client_secret"] == old["flipped"]["client_secret"]
     run("plan", "-detailed-exitcode", "-input=false")
@@ -242,18 +242,18 @@ resource "pocketid_client" "generated" {
     #    unset: the apply refuses and asks for a refresh; refreshed, the
     #    update keeps the restriction.
     generated_id = current["generated"]["id"]
-    client = api("/api/oidc/clients/" + generated_id)
+    client = api("/api/admin/clients/" + generated_id)
     client["isGroupRestricted"] = True
-    api_put("/api/oidc/clients/" + generated_id, client)
+    api_put("/api/admin/clients/" + generated_id, client)
     assert restriction(generated_id) == (True, [])
     config(DEV_VERSION, public_groups=None, generated_name="Generated ID renamed")
     refused = run("apply", "-refresh=false", "-auto-approve", "-input=false", ok=(1,))
     assert b"refresh" in refused.stderr, "the unrefreshed apply failed for another reason"
     assert restriction(generated_id) == (True, []), "an unrefreshed update opened the client"
-    assert api("/api/oidc/clients/" + generated_id)["name"] == "Generated ID", "the refused update changed the client"
+    assert api("/api/admin/clients/" + generated_id)["name"] == "Generated ID", "the refused update changed the client"
     run("apply", "-auto-approve", "-input=false")
     assert restriction(generated_id) == (True, []), "a refreshed update opened the client"
-    assert api("/api/oidc/clients/" + generated_id)["name"] == "Generated ID renamed"
+    assert api("/api/admin/clients/" + generated_id)["name"] == "Generated ID renamed"
     run("plan", "-detailed-exitcode", "-input=false")
 
     # 7. A different client_id plans a replacement; prevent_destroy refuses it.

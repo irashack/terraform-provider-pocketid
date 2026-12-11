@@ -14,6 +14,34 @@ const (
 	clientTokenMinutesMax = 365 * 24 * 60
 )
 
+// clientNotesMaxLength is the longest note Pocket ID 3 accepts on a client
+// (ClientUpdateDto.Notes, binding "max=5000").
+const clientNotesMaxLength = 5000
+
+// clientTokenSigningAlgs are the values Pocket ID 3 accepts for a client's
+// token signing algorithm (ClientUpdateDto.TokenSigningAlg), "" being the
+// instance's default key.
+var clientTokenSigningAlgs = []string{"", "RS256", "PS256", "ES256", "ES384", "ML-DSA-65", "ML-DSA-87"}
+
+const clientTokenSigningAlgsText = "`RS256`, `PS256`, `ES256`, `ES384`, `ML-DSA-65` or `ML-DSA-87`"
+
+// deviceCodeEnabled reads the client's device flow setting; a server that
+// does not report it (Pocket ID 2) has no per-client switch, which is the
+// same as enabled.
+func deviceCodeEnabled(api *client.OIDCClient) bool {
+	return api.DeviceCodeEnabled == nil || *api.DeviceCodeEnabled
+}
+
+// boolPointer returns a pointer to a known boolean, or nil when it is null
+// or unknown.
+func boolPointer(value types.Bool) *bool {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+	v := value.ValueBool()
+	return &v
+}
+
 // optionalMinutes maps a token lifetime; 0 means the server did not report it.
 func optionalMinutes(minutes int64) types.Int64 {
 	if minutes == 0 {
@@ -44,6 +72,18 @@ func fillComputedFromServer(plan *clientResourceModel, api *client.OIDCClient) {
 	}
 	if plan.Description.IsUnknown() {
 		plan.Description = types.StringValue(api.Description)
+	}
+	if plan.Notes.IsUnknown() {
+		plan.Notes = types.StringValue(api.Notes)
+	}
+	if plan.Disabled.IsUnknown() {
+		plan.Disabled = types.BoolValue(api.Disabled)
+	}
+	if plan.DeviceCodeEnabled.IsUnknown() {
+		plan.DeviceCodeEnabled = types.BoolValue(deviceCodeEnabled(api))
+	}
+	if plan.TokenSigningAlg.IsUnknown() {
+		plan.TokenSigningAlg = types.StringValue(api.TokenSigningAlg)
 	}
 	if plan.SkipConsent.IsUnknown() {
 		plan.SkipConsent = types.BoolValue(api.SkipConsent)

@@ -281,7 +281,7 @@ func secretMetadataTexts(secret *ClientSecretMetadata) []string {
 // shownTexts of a client: its settings, URLs and federated identities, the
 // groups it lists and the metadata of the secrets it lists.
 func (o *OIDCClient) shownTexts() []string {
-	texts := []string{o.Name, o.BackchannelLogoutURL, o.LaunchURL, o.ClientType, o.Description,
+	texts := []string{o.Name, o.BackchannelLogoutURL, o.LaunchURL, o.ClientType, o.Description, o.Notes, o.TokenSigningAlg, o.ClaimMappingPolicyID,
 		optionalText(o.LogoURL), optionalText(o.DarkLogoURL),
 		intText(o.AccessTokenDurationMinutes), intText(o.RefreshTokenDurationMinutes), intText(o.AllowedUserGroupsCount)}
 	texts = append(texts, o.CallbackURLs...)
@@ -298,11 +298,7 @@ func (o *OIDCClient) shownTexts() []string {
 
 // shownTexts of a SCIM service provider; its token is its secret.
 func (s *ScimServiceProvider) shownTexts() []string {
-	texts := []string{s.Endpoint, optionalText(s.LastSyncedAt), s.CreatedAt}
-	if s.OidcClient != nil {
-		texts = append(texts, s.OidcClient.Name)
-	}
-	return texts
+	return []string{s.Endpoint, optionalText(s.LastSyncedAt), s.CreatedAt}
 }
 
 // shownTexts of a signup token; its token value is its secret.
@@ -379,7 +375,7 @@ func (r UserGroupCreateRequest) textsToSend() []string { return []string{r.Name,
 
 func (r OIDCClientCreateRequest) textsToSend() []string {
 	texts := []string{r.Name, optionalText(r.ClientID), optionalText(r.BackchannelLogoutURL), optionalText(r.LaunchURL),
-		r.Description, optionalText(r.LogoURL), optionalText(r.DarkLogoURL),
+		r.Notes, r.TokenSigningAlg, r.ClaimMappingPolicyID, optionalText(r.LogoURL), optionalText(r.DarkLogoURL),
 		intText(r.AccessTokenDurationMinutes), intText(r.RefreshTokenDurationMinutes)}
 	texts = append(texts, r.CallbackURLs...)
 	texts = append(texts, r.LogoutCallbackURLs...)
@@ -407,7 +403,7 @@ func (r OneTimeAccessTokenRequest) textsToSend() []string { return []string{r.TT
 
 // textsToSend of a SCIM service provider request; its token is its secret.
 func (r ScimServiceProviderCreateRequest) textsToSend() []string {
-	return []string{r.Endpoint, r.OidcClientID}
+	return []string{r.Endpoint, r.ClientID}
 }
 
 func (r SignupTokenCreateRequest) textsToSend() []string {

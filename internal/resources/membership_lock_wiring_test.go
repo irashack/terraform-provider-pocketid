@@ -66,20 +66,20 @@ func (s *membershipLockServer) start(t *testing.T) *client.Client {
 		switch call {
 		case "GET /api/version/current":
 			_, _ = w.Write([]byte(`{"currentVersion":"2.17.0"}`))
-		case "POST /api/users":
+		case "POST /api/admin/users":
 			var req client.UserCreateRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			s.groups = append([]string(nil), req.UserGroupIDs...)
 			w.WriteHeader(http.StatusCreated)
 			writeUser()
-		case "GET /api/users/" + membershipVerifyUserID, "PUT /api/users/" + membershipVerifyUserID:
+		case "GET /api/admin/users/" + membershipVerifyUserID, "PUT /api/admin/users/" + membershipVerifyUserID:
 			writeUser()
-		case "PUT /api/users/" + membershipVerifyUserID + "/user-groups":
+		case "PUT /api/admin/users/" + membershipVerifyUserID + "/user-groups":
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			s.groups = append([]string(nil), req.UserGroupIDs...)
 			writeUser()
-		case "PUT /api/custom-claims/user/" + membershipVerifyUserID:
+		case "PUT /api/admin/custom-claims/user/" + membershipVerifyUserID:
 			_, _ = w.Write([]byte(`[]`))
 		default:
 			t.Errorf("unexpected request %s", call)
@@ -153,8 +153,8 @@ func membershipLockMembershipCreate(t *testing.T, c *client.Client, groupID stri
 // takes.
 func TestMembershipLock_UserAndMembershipHoldItForTheirWholeSequence(t *testing.T) {
 	ctx := context.Background()
-	groupsCall := "PUT /api/users/" + membershipVerifyUserID + "/user-groups"
-	userRead := "GET /api/users/" + membershipVerifyUserID
+	groupsCall := "PUT /api/admin/users/" + membershipVerifyUserID + "/user-groups"
+	userRead := "GET /api/admin/users/" + membershipVerifyUserID
 	requireLocked := func(t *testing.T, events []membershipLockEvent, calls ...string) {
 		t.Helper()
 		for _, call := range calls {
@@ -182,7 +182,7 @@ func TestMembershipLock_UserAndMembershipHoldItForTheirWholeSequence(t *testing.
 		resp := resource.CreateResponse{State: tfsdk.State{Schema: sr.Schema}}
 		r.Create(ctx, resource.CreateRequest{Plan: plan, Config: tfsdk.Config{Schema: sr.Schema, Raw: plan.Raw}}, &resp)
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		requireLocked(t, s.recorded(), "POST /api/users")
+		requireLocked(t, s.recorded(), "POST /api/admin/users")
 	})
 	t.Run("pocketid_user update", func(t *testing.T) {
 		s := &membershipLockServer{groups: []string{membershipVerifyExistingID}}
@@ -224,7 +224,7 @@ func TestMembershipLock_UserAndMembershipHoldItForTheirWholeSequence(t *testing.
 func TestMembershipLock_TheThreeResourceTypesSerialize(t *testing.T) {
 	s := &membershipLockServer{groups: []string{membershipVerifyExistingID}}
 	c := s.start(t)
-	groupsCall := "PUT /api/users/" + membershipVerifyUserID + "/user-groups"
+	groupsCall := "PUT /api/admin/users/" + membershipVerifyUserID + "/user-groups"
 
 	release := lockMembershipWrites() // what pocketid_group_members holds
 	released := false

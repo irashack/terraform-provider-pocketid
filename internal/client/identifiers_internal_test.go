@@ -337,7 +337,7 @@ func TestValidateIdentifier(t *testing.T) {
 // unchecked.
 func TestCheckEndpointRefusesWhatItCannotDecode(t *testing.T) {
 	c := newCheckingClient(t, syntheticKey)
-	require.NoError(t, c.checkEndpoint("/api/users/"+userA+"?pagination%5Bpage%5D=1&search=a+b"))
+	require.NoError(t, c.checkEndpoint("/api/admin/users/"+userA+"?pagination%5Bpage%5D=1&search=a+b"))
 	for _, endpoint := range []string{"/api/x/%zz", "/api/x?q=%zz", "/api/x?a=1;b=2"} {
 		err := c.checkEndpoint(endpoint)
 		require.ErrorIs(t, err, ErrInvalidIdentifier, endpoint)

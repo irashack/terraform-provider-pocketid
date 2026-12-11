@@ -29,7 +29,7 @@ func testAccServerBackchannelURL(id string) (string, error) {
 	var client struct {
 		BackchannelLogoutURL string `json:"backchannelLogoutURL"`
 	}
-	status, err := testAccAPI("GET", "/api/oidc/clients/"+id, nil, &client)
+	status, err := testAccAPI("GET", "/api/admin/clients/"+id, nil, &client)
 	if err != nil {
 		return "", err
 	}
@@ -132,12 +132,12 @@ func TestAccResourceClient_backchannelLogoutURL(t *testing.T) {
 				// shows as a change on the next refreshed plan.
 				PreConfig: func() {
 					var body map[string]any
-					status, err := testAccAPI("GET", "/api/oidc/clients/"+clientID, nil, &body)
+					status, err := testAccAPI("GET", "/api/admin/clients/"+clientID, nil, &body)
 					if err != nil || status != http.StatusOK {
 						t.Fatalf("client read: HTTP %d %v", status, err)
 					}
 					body["backchannelLogoutURL"] = "https://outside.example.invalid/logout"
-					if status, err := testAccAPI("PUT", "/api/oidc/clients/"+clientID, body, nil); err != nil || status != http.StatusOK {
+					if status, err := testAccAPI("PUT", "/api/admin/clients/"+clientID, body, nil); err != nil || status != http.StatusOK {
 						t.Fatalf("setting the URL outside Terraform failed: HTTP %d %v", status, err)
 					}
 				},

@@ -62,12 +62,12 @@ func scimSignupObjectType(t *testing.T, schemas *tfprotov6.GetProviderSchemaResp
 func scimProtocolServer(t *testing.T, serverToken string) (tfprotov6.ProviderServer, tftypes.Object) {
 	t.Helper()
 	server, schemas := scimSignupProtocolServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/oidc/clients/scim-client/scim-service-provider" {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/admin/clients/scim-client/scim-service-provider" {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id": "33333333-3333-4333-8333-333333333333", "endpoint": "https://scim.example.com/v2",
-				"token": serverToken, "lastSyncedAt": nil, "createdAt": "2026-01-01T00:00:00Z",
-				"oidcClient": map[string]any{"id": "scim-client", "name": "SCIM client"},
+				"hasToken": serverToken != "", "skipCertVerify": false, "disabled": false,
+				"lastSyncedAt": nil, "createdAt": "2026-01-01T00:00:00Z",
 			})
 			return
 		}
@@ -145,6 +145,7 @@ func TestScimServiceProvider_StateFromTheEarlierSchemaPlansEmpty(t *testing.T) {
 				"id": "33333333-3333-4333-8333-333333333333", "client_id": "scim-client",
 				"endpoint": "https://scim.example.com/v2", "token": tc.configToken,
 				"last_synced_at": nil, "created_at": "2026-01-01T00:00:00Z",
+				"skip_cert_verify": false, "disabled": false,
 			})
 			planned, err := server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
 				TypeName:         scimResourceType,
@@ -236,14 +237,13 @@ func scimAttributeString(t *testing.T, attributes map[string]tftypes.Value, name
 	return out, true
 }
 
-// The ordinary import form is for configurations that use `token`: the
-// refresh stores the token Pocket ID holds, which is documented.
-func TestScimServiceProvider_OrdinaryImportStoresTheServersToken(t *testing.T) {
+// The ordinary import form is for configurations that use `token`: Pocket ID
+// 3 never returns the token, so the refresh stores none (documented).
+func TestScimServiceProvider_OrdinaryImportStoresNoToken(t *testing.T) {
 	attributes := scimImportThenRead(t, "server-token-value", "scim-client")
 
-	token, ok := scimAttributeString(t, attributes, "token")
-	require.True(t, ok)
-	assert.Equal(t, "server-token-value", token)
+	_, ok := scimAttributeString(t, attributes, "token")
+	assert.False(t, ok)
 	_, hasVersion := scimAttributeString(t, attributes, "token_wo_version")
 	assert.False(t, hasVersion)
 	clientID, _ := scimAttributeString(t, attributes, "client_id")

@@ -126,9 +126,9 @@ func (s *backchannelServer) start(t *testing.T) *client.Client {
 		case "GET /api/version/current":
 			s.versions++
 			_, _ = fmt.Fprintf(w, `{"currentVersion":%q}`, s.version)
-		case "GET /api/oidc/clients/dddddddd-dddd-4ddd-8ddd-dddddddddddd":
+		case "GET /api/admin/clients/dddddddd-dddd-4ddd-8ddd-dddddddddddd":
 			respond(s.current)
-		case "POST /api/oidc/clients", "PUT /api/oidc/clients/dddddddd-dddd-4ddd-8ddd-dddddddddddd":
+		case "POST /api/admin/clients", "PUT /api/admin/clients/dddddddd-dddd-4ddd-8ddd-dddddddddddd":
 			var payload map[string]any
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
 			s.writes = append(s.writes, payload)

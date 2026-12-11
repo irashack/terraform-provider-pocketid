@@ -126,7 +126,7 @@ removed {
 
 // testAccUserOnServer fails unless the user exists on the fixture.
 func testAccUserOnServer(id string) error {
-	status, err := testAccAPI("GET", "/api/users/"+id, nil, nil)
+	status, err := testAccAPI("GET", "/api/admin/users/"+id, nil, nil)
 	if err != nil {
 		return err
 	}
@@ -144,9 +144,9 @@ func testAccUserOnServer(id string) error {
 func TestAccResourceUser_unresolvedCreationIsNotReplaced(t *testing.T) {
 	const id = "7b2e4c91-5a3d-4f6e-8a1b-9c0d1e2f3a4b"
 	proxyURL := testAccLosingProxy(t, func(r *http.Request) bool {
-		return r.Method == http.MethodPost && r.URL.Path == "/api/users"
+		return r.Method == http.MethodPost && r.URL.Path == "/api/admin/users"
 	})
-	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/users/"+id, nil, nil) })
+	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/admin/users/"+id, nil, nil) })
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
@@ -205,9 +205,9 @@ func TestAccResourceUser_unresolvedCreationIsNotReplaced(t *testing.T) {
 func TestAccResourceUser_refreshBeforeLateCommitKeepsResource(t *testing.T) {
 	const id = "8c3f5da2-6b4e-4a7f-9b2c-0d1e2f3a4b5c"
 	proxyURL, release := testAccHoldingProxy(t, func(r *http.Request) bool {
-		return r.Method == http.MethodPost && r.URL.Path == "/api/users"
+		return r.Method == http.MethodPost && r.URL.Path == "/api/admin/users"
 	})
-	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/users/"+id, nil, nil) })
+	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/admin/users/"+id, nil, nil) })
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },

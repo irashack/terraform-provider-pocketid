@@ -69,7 +69,7 @@ func (c *Client) CreateUser(ctx context.Context, user *UserCreateRequest) (*User
 	if err := c.checkRequestIDs("user group", user.UserGroupIDs...); err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "POST", "/api/users", user)
+	body, err := c.doRequest(ctx, "POST", "/api/admin/users", user)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (c *Client) GetUser(ctx context.Context, userID string) (*User, error) {
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/users/"+id, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/users/"+id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func (c *Client) UpdateUser(ctx context.Context, userID string, user *UserCreate
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/users/"+id, user)
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/users/"+id, user)
 	if err != nil {
 		return nil, err
 	}
@@ -152,12 +152,12 @@ func (c *Client) DeleteUser(ctx context.Context, userID string) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.doRequest(ctx, "DELETE", "/api/users/"+id, nil)
+	_, err = c.doRequest(ctx, "DELETE", "/api/admin/users/"+id, nil)
 	return err
 }
 
 // ListUsers retrieves one page of users (the server's default: page 1, 20
-// items). Pocket-ID paginates GET /api/users, so this alone silently misses
+// items). Pocket-ID paginates GET /api/admin/users, so this alone silently misses
 // any user past the first page. Prefer ListAllUsers to see every user.
 func (c *Client) ListUsers(ctx context.Context) (*PaginatedResponse[User], error) {
 	return c.ListUsersPage(ctx, 0, 0, "")
@@ -175,7 +175,7 @@ func (c *Client) ListUsersPage(ctx context.Context, page, limit int, search stri
 	if search != "" {
 		query.Set("search", search)
 	}
-	result, err := getPage[User](ctx, c, "/api/users", query, page, limit)
+	result, err := getPage[User](ctx, c, "/api/admin/users", query, page, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -185,21 +185,39 @@ func (c *Client) ListUsersPage(ctx context.Context, page, limit int, search stri
 	return result, nil
 }
 
-// ListAllUsers returns every user, optionally narrowed by the server's
+// ListAllUsers returns every user, with its groups and custom claims,
+// optionally narrowed by the server's
 // free-text search filter (empty string for no filter), following all pages
-// of GET /api/users (see listAll). The search matches substrings of several
+// of GET /api/admin/users (see listAll). The search matches substrings of several
 // fields, so a caller doing an exact lookup must still compare the results.
 func (c *Client) ListAllUsers(ctx context.Context, search string) ([]User, error) {
 	query := url.Values{}
 	if search != "" {
 		query.Set("search", search)
 	}
-	users, err := listAll(ctx, c, "users", "/api/users", query, func(user User) string { return user.ID })
+	entries, err := listAll(ctx, c, "users", "/api/admin/users", query, func(entry userListEntry) string { return entry.ID })
 	if err != nil {
 		return nil, err
 	}
+	users := make([]User, len(entries))
+	for i := range entries {
+		users[i] = entries[i].User
+	}
 	if err := c.checkUsers(users); err != nil {
 		return nil, err
+	}
+	// Pocket ID 3 lists users without their groups and custom claims
+	// (UserSummaryDto), so a user listed without them is read in full: an
+	// absent list must never read as "no groups".
+	for i := range entries {
+		if entries[i].listsGroups {
+			continue
+		}
+		full, err := c.GetUser(ctx, users[i].ID)
+		if err != nil {
+			return nil, fmt.Errorf("reading user %s in full: %w", users[i].ID, err)
+		}
+		users[i] = *full
 	}
 	return users, nil
 }
@@ -228,7 +246,7 @@ func (c *Client) UpdateUserGroups(ctx context.Context, userID string, groupIDs [
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/users/"+id+"/user-groups", req)
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/users/"+id+"/user-groups", req)
 	if err != nil {
 		return nil, err
 	}
@@ -367,7 +385,7 @@ func (c *Client) readUserGroupIDs(ctx context.Context, userID string) (string, [
 	if err != nil {
 		return "", nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/users/"+id, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/users/"+id, nil)
 	if err != nil {
 		return "", nil, err
 	}
@@ -429,7 +447,7 @@ func notAttempted(err error) error {
 // *UserGroupsMismatchError naming it instead of a silent success.
 //
 // Pocket-ID exposes no endpoint to add a single member to a group; the only
-// mutating endpoint is PUT /api/users/{id}/user-groups, which replaces a
+// mutating endpoint is PUT /api/admin/users/{id}/user-groups, which replaces a
 // user's entire group list. This performs a read-modify-write: it reads the
 // user's current groups, adds groupID if it is not already present, and
 // writes the full list back. A concurrent writer of the same user's groups
@@ -539,4 +557,23 @@ func (c *Client) UserHasGroupMembership(ctx context.Context, userID, groupID str
 		return false, err
 	}
 	return containsUUID(current, groupID), nil
+}
+
+// userListEntry is one user of a list response, and whether the response
+// listed its groups (Pocket ID 2 does, Pocket ID 3 does not).
+type userListEntry struct {
+	User
+	listsGroups bool
+}
+
+func (e *userListEntry) UnmarshalJSON(body []byte) error {
+	if err := json.Unmarshal(body, &e.User); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return err
+	}
+	_, e.listsGroups = fields["userGroups"]
+	return nil
 }

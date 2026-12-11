@@ -33,7 +33,7 @@ func testAccSignupTokensOnServer() ([]signupTokenView, error) {
 	var page struct {
 		Data []signupTokenView `json:"data"`
 	}
-	status, err := testAccAPI("GET", "/api/signup-tokens?pagination%5Blimit%5D=100", nil, &page)
+	status, err := testAccAPI("GET", "/api/admin/signup-tokens?pagination%5Blimit%5D=100", nil, &page)
 	if err != nil {
 		return nil, err
 	}
@@ -112,13 +112,14 @@ func testAccSignUp(t *testing.T, token, username string) string {
 	}, &user)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusCreated, status)
-	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/users/"+user.ID, nil, nil) })
+	t.Cleanup(func() { _, _ = testAccAPI("DELETE", "/api/admin/users/"+user.ID, nil, nil) })
 	return user.ID
 }
 
 // A token is created with its groups, limits and secret, reports its use,
 // and is replaced (and the old one deleted) when an input changes.
 func TestAccResourceSignupToken_lifecycle(t *testing.T) {
+	testAccAllowTokenSignups(t)
 	name := acctest.RandomWithPrefix("tf-acc-signup")
 	var ids []string
 	var tokenValue string
@@ -199,6 +200,7 @@ func TestAccResourceSignupToken_lifecycle(t *testing.T) {
 // expired, and a plan stays empty; the destroy still succeeds. The test
 // framework asserts the empty plan after every step.
 func TestAccResourceSignupToken_expiredTokenStaysInState(t *testing.T) {
+	testAccAllowTokenSignups(t)
 	name := acctest.RandomWithPrefix("tf-acc-signup-exp")
 	config := testAccSignupTokenConfig(name, `
   ttl            = "3s"
@@ -261,6 +263,7 @@ func TestAccResourceSignupToken_expiredTokenStaysInState(t *testing.T) {
 // A token an administrator deletes is indistinguishable from an expired one
 // and is treated the same: kept in state as expired, nothing recreated.
 func TestAccResourceSignupToken_deletedOutsideTerraform(t *testing.T) {
+	testAccAllowTokenSignups(t)
 	name := acctest.RandomWithPrefix("tf-acc-signup-del")
 	config := testAccSignupTokenConfig(name, ``)
 	var ids []string
@@ -281,7 +284,7 @@ func TestAccResourceSignupToken_deletedOutsideTerraform(t *testing.T) {
 			},
 			{
 				PreConfig: func() {
-					status, err := testAccAPI("DELETE", "/api/signup-tokens/"+ids[0], nil, nil)
+					status, err := testAccAPI("DELETE", "/api/admin/signup-tokens/"+ids[0], nil, nil)
 					require.NoError(t, err)
 					require.Equal(t, http.StatusNoContent, status)
 				},
@@ -297,6 +300,7 @@ func TestAccResourceSignupToken_deletedOutsideTerraform(t *testing.T) {
 // the failed apply: the next step finds the fixture holding no more tokens
 // than before, while the state still has nothing to destroy.
 func TestAccResourceSignupToken_unknownGroupIsReportedAndTheTokenDeleted(t *testing.T) {
+	testAccAllowTokenSignups(t)
 	name := acctest.RandomWithPrefix("tf-acc-signup-grp")
 	var before int
 
@@ -343,6 +347,7 @@ resource "pocketid_group" "test" {
 }
 
 func TestAccResourceSignupToken_invalidInputs(t *testing.T) {
+	testAccAllowTokenSignups(t)
 	name := acctest.RandomWithPrefix("tf-acc-signup-bad")
 	cases := map[string]string{
 		`ttl            = "1s"`:           `Invalid ttl`,

@@ -44,9 +44,9 @@ func usersGroupsLDAPServer(t *testing.T, ldapEnabled bool) (*client.Client, map[
 		switch key {
 		case "GET /api/application-configuration":
 			_, _ = fmt.Fprintf(w, `[{"key":"appName","type":"string","value":"Pocket ID"},{"key":"ldapEnabled","type":"bool","value":"%t"}]`, ldapEnabled)
-		case "GET /api/users/" + ldapFixtureUserID:
+		case "GET /api/admin/users/" + ldapFixtureUserID:
 			_ = json.NewEncoder(w).Encode(user)
-		case "PUT /api/users/" + ldapFixtureUserID:
+		case "PUT /api/admin/users/" + ldapFixtureUserID:
 			var req map[string]any
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			lastLDAPUserPut = req
@@ -58,13 +58,13 @@ func usersGroupsLDAPServer(t *testing.T, ldapEnabled bool) (*client.Client, map[
 				user["locale"] = req["locale"]
 			}
 			_ = json.NewEncoder(w).Encode(user)
-		case "PUT /api/custom-claims/user/" + ldapFixtureUserID:
+		case "PUT /api/admin/custom-claims/user/" + ldapFixtureUserID:
 			var claims []client.CustomClaim
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&claims))
 			lastLDAPClaimsPut = claims
 			user["customClaims"] = claims
 			_ = json.NewEncoder(w).Encode(claims)
-		case "PUT /api/users/" + ldapFixtureUserID + "/user-groups":
+		case "PUT /api/admin/users/" + ldapFixtureUserID + "/user-groups":
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			lastLDAPGroupsPut = req.UserGroupIDs
@@ -74,12 +74,12 @@ func usersGroupsLDAPServer(t *testing.T, ldapEnabled bool) (*client.Client, map[
 			}
 			user["userGroups"] = groups
 			_ = json.NewEncoder(w).Encode(user)
-		case "PUT /api/custom-claims/user-group/" + ldapFixtureGroupID:
+		case "PUT /api/admin/custom-claims/user-group/" + ldapFixtureGroupID:
 			_, _ = fmt.Fprint(w, `[{"key":"team","value":"a"}]`)
-		case "PUT /api/user-groups/" + ldapFixtureGroupID, "DELETE /api/user-groups/" + ldapFixtureGroupID:
+		case "PUT /api/admin/user-groups/" + ldapFixtureGroupID, "DELETE /api/admin/user-groups/" + ldapFixtureGroupID:
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = fmt.Fprint(w, `{"error":"LDAP user groups can't be updated","code":"ldap_user_group_update"}`)
-		case "DELETE /api/users/" + ldapFixtureUserID:
+		case "DELETE /api/admin/users/" + ldapFixtureUserID:
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = fmt.Fprint(w, `{"error":"LDAP users can't be updated","code":"ldap_user_update"}`)
 		default:
@@ -141,7 +141,7 @@ func TestUserUpdateLDAPManaged(t *testing.T) {
 		require.True(t, resp.Diagnostics.HasError())
 		require.Equal(t, "User is managed by LDAP", resp.Diagnostics.Errors()[0].Summary())
 		require.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "username, is_admin")
-		require.Zero(t, calls["PUT /api/users/"+ldapFixtureUserID], "nothing is written")
+		require.Zero(t, calls["PUT /api/admin/users/"+ldapFixtureUserID], "nothing is written")
 	})
 	// On any update Terraform plans the unconfigured, Computed display_name
 	// as unknown. That is no requested change: the directory's display name
@@ -157,8 +157,8 @@ func TestUserUpdateLDAPManaged(t *testing.T) {
 			want: func(t *testing.T, calls map[string]int, state userResourceModel) {
 				require.Equal(t, "fr", lastLDAPUserPut["locale"], "the changed locale is sent")
 				require.Equal(t, "fr", state.Locale.ValueString(), "and recorded")
-				require.Zero(t, calls["PUT /api/custom-claims/user/"+ldapFixtureUserID], "no claims are written")
-				require.Zero(t, calls["PUT /api/users/"+ldapFixtureUserID+"/user-groups"], "no groups are written")
+				require.Zero(t, calls["PUT /api/admin/custom-claims/user/"+ldapFixtureUserID], "no claims are written")
+				require.Zero(t, calls["PUT /api/admin/users/"+ldapFixtureUserID+"/user-groups"], "no groups are written")
 				require.True(t, state.CustomClaims.IsNull())
 				require.True(t, state.Groups.IsNull())
 			},
@@ -170,7 +170,7 @@ func TestUserUpdateLDAPManaged(t *testing.T) {
 			want: func(t *testing.T, calls map[string]int, state userResourceModel) {
 				require.Equal(t, []client.CustomClaim{{Key: "team", Value: "a"}}, lastLDAPClaimsPut, "the changed claims are sent")
 				require.Equal(t, types.MapValueMust(types.StringType, map[string]attr.Value{"team": types.StringValue("a")}), state.CustomClaims, "and recorded")
-				require.Zero(t, calls["PUT /api/users/"+ldapFixtureUserID+"/user-groups"], "no groups are written")
+				require.Zero(t, calls["PUT /api/admin/users/"+ldapFixtureUserID+"/user-groups"], "no groups are written")
 				require.True(t, state.Locale.IsNull())
 			},
 		},
@@ -179,10 +179,10 @@ func TestUserUpdateLDAPManaged(t *testing.T) {
 				m.Groups = types.SetValueMust(types.StringType, []attr.Value{types.StringValue(ldapFixtureGroupID)})
 			},
 			want: func(t *testing.T, calls map[string]int, state userResourceModel) {
-				require.Equal(t, 1, calls["PUT /api/users/"+ldapFixtureUserID+"/user-groups"])
+				require.Equal(t, 1, calls["PUT /api/admin/users/"+ldapFixtureUserID+"/user-groups"])
 				require.Equal(t, []string{ldapFixtureGroupID}, lastLDAPGroupsPut, "the added group is sent")
 				require.Equal(t, types.SetValueMust(types.StringType, []attr.Value{types.StringValue(ldapFixtureGroupID)}), state.Groups, "and recorded")
-				require.Zero(t, calls["PUT /api/custom-claims/user/"+ldapFixtureUserID], "no claims are written")
+				require.Zero(t, calls["PUT /api/admin/custom-claims/user/"+ldapFixtureUserID], "no claims are written")
 				require.True(t, state.Locale.IsNull())
 			},
 		},
@@ -195,7 +195,7 @@ func TestUserUpdateLDAPManaged(t *testing.T) {
 				m.DisplayName = types.StringUnknown()
 			})
 			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-			require.Equal(t, 1, calls["PUT /api/users/"+ldapFixtureUserID])
+			require.Equal(t, 1, calls["PUT /api/admin/users/"+ldapFixtureUserID])
 			require.Equal(t, "Directory Name", lastLDAPUserPut["displayName"], "the directory's display name is sent back unchanged")
 			var state userResourceModel
 			require.False(t, resp.State.Get(context.Background(), &state).HasError())
@@ -211,20 +211,20 @@ func TestUserUpdateLDAPManaged(t *testing.T) {
 			m.DisplayName = types.StringUnknown()
 		})
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		require.Zero(t, calls["PUT /api/users/"+ldapFixtureUserID+"/user-groups"])
+		require.Zero(t, calls["PUT /api/admin/users/"+ldapFixtureUserID+"/user-groups"])
 	})
 	t.Run("explicit_display_name_refused", func(t *testing.T) {
 		c, calls := usersGroupsLDAPServer(t, true)
 		resp := runLDAPUserUpdate(t, c, func(m *userResourceModel) { m.DisplayName = types.StringValue("Renamed") })
 		require.True(t, resp.Diagnostics.HasError())
 		require.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "display_name")
-		require.Zero(t, calls["PUT /api/users/"+ldapFixtureUserID])
+		require.Zero(t, calls["PUT /api/admin/users/"+ldapFixtureUserID])
 	})
 	t.Run("ldap_disabled", func(t *testing.T) {
 		c, calls := usersGroupsLDAPServer(t, false)
 		resp := runLDAPUserUpdate(t, c, func(m *userResourceModel) { m.Username = types.StringValue("renamed") })
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		require.Equal(t, 1, calls["PUT /api/users/"+ldapFixtureUserID])
+		require.Equal(t, 1, calls["PUT /api/admin/users/"+ldapFixtureUserID])
 	})
 	t.Run("delete_refused_explained", func(t *testing.T) {
 		c, _ := usersGroupsLDAPServer(t, true)
@@ -273,13 +273,13 @@ func TestGroupUpdateLDAPManaged(t *testing.T) {
 			m.CustomClaims = types.MapValueMust(types.StringType, map[string]attr.Value{"team": types.StringValue("a")})
 		})
 		require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-		require.Zero(t, calls["PUT /api/user-groups/"+ldapFixtureGroupID])
+		require.Zero(t, calls["PUT /api/admin/user-groups/"+ldapFixtureGroupID])
 	})
 	t.Run("rename_refused", func(t *testing.T) {
 		resp, calls := run(t, func(m *groupResourceModel) { m.FriendlyName = types.StringValue("Renamed") })
 		require.True(t, resp.Diagnostics.HasError())
 		require.Equal(t, "User group is managed by LDAP", resp.Diagnostics.Errors()[0].Summary())
-		require.Zero(t, calls["PUT /api/custom-claims/user-group/"+ldapFixtureGroupID])
+		require.Zero(t, calls["PUT /api/admin/custom-claims/user-group/"+ldapFixtureGroupID])
 	})
 	t.Run("delete_refused_explained", func(t *testing.T) {
 		c, _ := usersGroupsLDAPServer(t, true)

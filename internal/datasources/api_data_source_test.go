@@ -37,14 +37,14 @@ func apiDataSourceTestServer(t *testing.T, getStatus int, getBody string) (*clie
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.Method+" "+r.URL.Path)
 		switch r.URL.Path {
-		case "/api/apis":
+		case "/api/admin/apis":
 			page := r.URL.Query().Get("pagination[page]")
 			item := first
 			if page == "2" {
 				item = second
 			}
 			_, _ = fmt.Fprintf(w, `{"data":[%s],"pagination":{"totalPages":2,"totalItems":2,"currentPage":%s,"itemsPerPage":100}}`, item, page)
-		case "/api/apis/" + apiDataSourceTestFirst:
+		case "/api/admin/apis/" + apiDataSourceTestFirst:
 			w.WriteHeader(getStatus)
 			if getBody == "" {
 				getBody = first
@@ -85,7 +85,7 @@ func TestAPIDataSource_ByID(t *testing.T) {
 	c, calls := apiDataSourceTestServer(t, 200, "")
 	resp, got := apiDataSourceTestRead(t, c, types.StringValue(apiDataSourceTestFirst), types.StringNull())
 	require.False(t, resp.Diagnostics.HasError())
-	assert.Equal(t, []string{"GET /api/apis/" + apiDataSourceTestFirst}, *calls)
+	assert.Equal(t, []string{"GET /api/admin/apis/" + apiDataSourceTestFirst}, *calls)
 	assert.Equal(t, "https://inventory.example", got.Resource.ValueString())
 	assert.True(t, got.AllowCIMDClients.ValueBool())
 	var perms map[string]struct {
@@ -159,7 +159,7 @@ func TestAPIDataSources_ReflectedKeyNeverReachesState(t *testing.T) {
 		return fmt.Sprintf(`{"id":%q,"name":"Inventory","resource":"https://inventory.example","createdAt":"2026-01-01T00:00:00Z","allowCimdClients":false,"permissions":[{"id":%q,"key":"read","name":"Read","allowedForCimdClients":false}]}`, id, key)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/apis" {
+		if r.URL.Path == "/api/admin/apis" {
 			_, _ = fmt.Fprintf(w, `{"data":[%s],"pagination":{"totalPages":1,"totalItems":1,"currentPage":1,"itemsPerPage":100}}`, api(apiDataSourceTestFirst))
 			return
 		}
@@ -213,7 +213,7 @@ func TestAPIDataSources_ReflectedTextNeverReachesState(t *testing.T) {
 			api := fmt.Sprintf(`{"id":%q,"name":%q,"resource":%q,"createdAt":%q,"allowCimdClients":false,"permissions":[{"id":%q,"key":%q,"name":%q,"allowedForCimdClients":false}]}`,
 				apiDataSourceTestFirst, fields[0], fields[1], fields[2], permissionID, fields[3], fields[4])
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/api/apis" {
+				if r.URL.Path == "/api/admin/apis" {
 					_, _ = fmt.Fprintf(w, `{"data":[%s],"pagination":{"totalPages":1,"totalItems":1,"currentPage":1,"itemsPerPage":100}}`, api)
 					return
 				}

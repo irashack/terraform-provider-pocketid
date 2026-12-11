@@ -40,8 +40,12 @@ var applicationImageExtensions = map[string]string{
 }
 
 type applicationImageRoute struct {
-	// path follows /api/application-images/.
+	// path follows /api/application-assets/ (reads) and
+	// /api/admin/application-assets/ (uploads and removals).
 	path string
+	// adminRead: only the admin route serves the image (the default profile
+	// picture); the others are public.
+	adminRead bool
 	// light is the logo's ?light= value; empty for other images.
 	light string
 	// extensions the upload handler accepts; nil for every extension in
@@ -59,7 +63,7 @@ var applicationImageRoutes = map[ApplicationImage]applicationImageRoute{
 	ApplicationImageBackground: {path: "background", deletable: true},
 	// updateFaviconHandler accepts SVG, PNG and ICO.
 	ApplicationImageFavicon:               {path: "favicon", extensions: []string{"ico", "png", "svg"}},
-	ApplicationImageDefaultProfilePicture: {path: "default-profile-picture", deletable: true},
+	ApplicationImageDefaultProfilePicture: {path: "default-profile-picture", deletable: true, adminRead: true},
 }
 
 // MaxApplicationImageBytes is the largest image this provider uploads.
@@ -107,9 +111,10 @@ func (image ApplicationImage) Deletable() bool {
 // remove; nothing is sent.
 var ErrApplicationImageNotDeletable = errors.New("this image cannot be removed: Pocket ID only replaces it")
 
-// route returns the image's path and the query that selects it (the light or
-// dark logo).
-func (image ApplicationImage) route() (string, url.Values, error) {
+// route returns the image's path for a read (write false) or an upload or
+// removal (write true), and the query that selects it (the light or dark
+// logo).
+func (image ApplicationImage) route(write bool) (string, url.Values, error) {
 	route, ok := applicationImageRoutes[image]
 	if !ok {
 		return "", nil, fmt.Errorf("%w: unknown application image %q", ErrInvalidIdentifier, string(image))
@@ -118,13 +123,16 @@ func (image ApplicationImage) route() (string, url.Values, error) {
 	if route.light != "" {
 		query.Set("light", route.light)
 	}
-	return "/api/application-images/" + route.path, query, nil
+	if write || route.adminRead {
+		return "/api/admin/application-assets/" + route.path, query, nil
+	}
+	return "/api/application-assets/" + route.path, query, nil
 }
 
 // endpoint is the image's path and query as one string, for an upload or a
 // removal.
 func (image ApplicationImage) endpoint() (string, error) {
-	path, query, err := image.route()
+	path, query, err := image.route(true)
 	if err != nil {
 		return "", err
 	}
@@ -167,7 +175,7 @@ func (c *Client) UploadApplicationImage(ctx context.Context, image ApplicationIm
 // caches to revalidate. Like every read it is retried after a transient
 // failure, with a new nocache value each time.
 func (c *Client) GetApplicationImage(ctx context.Context, image ApplicationImage) ([]byte, error) {
-	path, query, err := image.route()
+	path, query, err := image.route(false)
 	if err != nil {
 		return nil, err
 	}

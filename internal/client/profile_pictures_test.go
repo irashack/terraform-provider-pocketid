@@ -44,7 +44,7 @@ func TestClient_UploadUserProfilePicture_SendsTheFilePartOnce(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, int32(1), requests.Load(), "never repeated")
 	assert.Equal(t, http.MethodPut, method)
-	assert.Equal(t, "/api/users/"+profilePictureUser+"/profile-picture", path)
+	assert.Equal(t, "/api/admin/users/"+profilePictureUser+"/profile-picture", path)
 	assert.Equal(t, "file", field, "the server reads the field \"file\"")
 	assert.Equal(t, "me.png", name)
 	assert.Equal(t, "image/png", mediaType)
@@ -89,7 +89,7 @@ func TestClient_ProfilePicture_ResetAndGet(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "png-bytes", string(got))
 	assert.Equal(t, []string{
-		"DELETE /api/users/" + profilePictureUser + "/profile-picture",
+		"DELETE /api/admin/users/" + profilePictureUser + "/profile-picture",
 		"GET /api/users/" + profilePictureUser + "/profile-picture.png",
 	}, seen)
 }

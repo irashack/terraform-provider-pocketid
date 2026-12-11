@@ -75,7 +75,7 @@ func (r *groupMembershipResource) Schema(_ context.Context, _ resource.SchemaReq
 			"other's changes on every apply. For one group, use either this resource or `pocketid_group_members`.\n\n" +
 			"~> **API mechanism** Pocket-ID exposes no endpoint to add or remove a single group member. This " +
 			"resource reads the user's current group list, adds or removes the target group, and writes the " +
-			"full list back (`PUT /api/users/{id}/user-groups`, the same endpoint `pocketid_user`'s `groups` " +
+			"full list back (`PUT /api/admin/users/{id}/user-groups`, the same endpoint `pocketid_user`'s `groups` " +
 			"attribute uses). A concurrent writer of the same user's groups — another Terraform apply, or an " +
 			"external process — that runs between the read and the write can have its change silently " +
 			"overwritten; there is no compare-and-swap primitive that would close this window. Avoid concurrent " +

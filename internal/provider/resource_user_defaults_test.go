@@ -21,7 +21,7 @@ import (
 func usersGroupsPatchAppConfig(t *testing.T, changes map[string]string) {
 	t.Helper()
 	var all []struct{ Key, Value string }
-	status, err := testAccAPI("GET", "/api/application-configuration/all", nil, &all)
+	status, err := testAccAPI("GET", "/api/admin/application-configuration", nil, &all)
 	require.NoError(t, err)
 	require.Equal(t, 200, status)
 	original := map[string]string{}
@@ -35,11 +35,11 @@ func usersGroupsPatchAppConfig(t *testing.T, changes map[string]string) {
 	for k, v := range changes {
 		changed[k] = v
 	}
-	status, err = testAccAPI("PUT", "/api/application-configuration", changed, nil)
+	status, err = testAccAPI("PUT", "/api/admin/application-configuration", changed, nil)
 	require.NoError(t, err)
 	require.Equal(t, 200, status, "changing the application configuration")
 	t.Cleanup(func() {
-		status, err := testAccAPI("PUT", "/api/application-configuration", original, nil)
+		status, err := testAccAPI("PUT", "/api/admin/application-configuration", original, nil)
 		if err != nil || status != 200 {
 			t.Errorf("restoring the application configuration returned %d (%v)", status, err)
 		}
@@ -77,7 +77,7 @@ func usersGroupsCheckServerUser(resourceName string, groupResources []string, cl
 			UserGroups   []struct{ ID string }
 			CustomClaims []struct{ Key, Value string }
 		}
-		status, err := testAccAPI("GET", "/api/users/"+rs.Primary.ID, nil, &user)
+		status, err := testAccAPI("GET", "/api/admin/users/"+rs.Primary.ID, nil, &user)
 		if err != nil || status != 200 {
 			return fmt.Errorf("reading the user returned %d (%v)", status, err)
 		}
@@ -139,7 +139,7 @@ resource "pocketid_user" %[1]q {
 				PreConfig: func() {
 					var group struct{ ID string }
 					var list struct{ Data []struct{ ID, Name string } }
-					status, err := testAccAPI("GET", "/api/user-groups?search="+rName+"-default", nil, &list)
+					status, err := testAccAPI("GET", "/api/admin/user-groups?search="+rName+"-default", nil, &list)
 					require.NoError(t, err)
 					require.Equal(t, 200, status)
 					for _, g := range list.Data {

@@ -530,7 +530,7 @@ func TestAccResourceUser_deletedOutsideTerraform(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:             config,
-				Check:              testAccDeleteOutsideTerraform(resourceName, "/api/users"),
+				Check:              testAccDeleteOutsideTerraform(resourceName, "/api/admin/users"),
 				ExpectNonEmptyPlan: true,
 			},
 			{
@@ -540,7 +540,7 @@ func TestAccResourceUser_deletedOutsideTerraform(t *testing.T) {
 			},
 			{
 				Config: config,
-				Check:  testAccCheckExistsOnServer(resourceName, "/api/users"),
+				Check:  testAccCheckExistsOnServer(resourceName, "/api/admin/users"),
 			},
 		},
 	})
@@ -657,7 +657,7 @@ resource "pocketid_user" "test" {
 					func(s *terraform.State) error {
 						var user struct{ Email *string }
 						id := s.RootModule().Resources["pocketid_user.test"].Primary.ID
-						if status, err := testAccAPI("GET", "/api/users/"+id, nil, &user); err != nil || status != 200 {
+						if status, err := testAccAPI("GET", "/api/admin/users/"+id, nil, &user); err != nil || status != 200 {
 							return fmt.Errorf("reading the user returned %d (%v)", status, err)
 						}
 						if user.Email != nil {
@@ -698,7 +698,7 @@ resource "pocketid_user" "test" {
 				Config: config(id),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pocketid_user.test", "id", id),
-					testAccCheckExistsOnServer("pocketid_user.test", "/api/users"),
+					testAccCheckExistsOnServer("pocketid_user.test", "/api/admin/users"),
 				),
 			},
 			{Config: config(id), PlanOnly: true},

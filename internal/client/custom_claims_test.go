@@ -17,7 +17,7 @@ import (
 func TestClient_UpdateUserCustomClaims(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "PUT", r.Method)
-		assert.Equal(t, "/api/custom-claims/user/11111111-1111-4111-8111-111111111111", r.URL.Path)
+		assert.Equal(t, "/api/admin/custom-claims/user/11111111-1111-4111-8111-111111111111", r.URL.Path)
 
 		var req []client.CustomClaim
 		err := json.NewDecoder(r.Body).Decode(&req)
@@ -46,7 +46,7 @@ func TestClient_UpdateUserCustomClaims(t *testing.T) {
 func TestClient_UpdateUserCustomClaims_Clear(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "PUT", r.Method)
-		assert.Equal(t, "/api/custom-claims/user/11111111-1111-4111-8111-111111111111", r.URL.Path)
+		assert.Equal(t, "/api/admin/custom-claims/user/11111111-1111-4111-8111-111111111111", r.URL.Path)
 
 		// A nil slice must serialize as an empty array, not null.
 		body, err := io.ReadAll(r.Body)
@@ -69,7 +69,7 @@ func TestClient_UpdateUserCustomClaims_Clear(t *testing.T) {
 func TestClient_UpdateGroupCustomClaims(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "PUT", r.Method)
-		assert.Equal(t, "/api/custom-claims/user-group/22222222-2222-4222-8222-222222222222", r.URL.Path)
+		assert.Equal(t, "/api/admin/custom-claims/user-group/22222222-2222-4222-8222-222222222222", r.URL.Path)
 
 		var req []client.CustomClaim
 		err := json.NewDecoder(r.Body).Decode(&req)

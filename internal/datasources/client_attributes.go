@@ -17,6 +17,10 @@ type clientModel struct {
 	ID                                  types.String             `tfsdk:"id"`
 	Name                                types.String             `tfsdk:"name"`
 	Description                         types.String             `tfsdk:"description"`
+	Notes                               types.String             `tfsdk:"notes"`
+	Disabled                            types.Bool               `tfsdk:"disabled"`
+	DeviceCodeEnabled                   types.Bool               `tfsdk:"device_code_enabled"`
+	TokenSigningAlg                     types.String             `tfsdk:"token_signing_alg"`
 	CallbackURLs                        types.List               `tfsdk:"callback_urls"`
 	LogoutCallbackURLs                  types.List               `tfsdk:"logout_callback_urls"`
 	BackchannelLogoutURL                types.String             `tfsdk:"backchannel_logout_url"`
@@ -69,7 +73,11 @@ func clientAttributes(id schema.StringAttribute) map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"id":                                     id,
 		"name":                                   computedString("The display name of the OIDC client."),
-		"description":                            computedString("The client's description; empty when it has none."),
+		"description":                            computedString("Always empty: Pocket ID 3 removed client descriptions (see `notes`)."),
+		"notes":                                  computedString("An administrator's notes about the client; empty when it has none."),
+		"disabled":                               computedBool("Whether the client is disabled, so that Pocket ID refuses every sign-in to it."),
+		"device_code_enabled":                    computedBool("Whether the client may use the device authorization flow."),
+		"token_signing_alg":                      computedString("The algorithm that signs the client's tokens; empty for the instance's default signing key."),
 		"callback_urls":                          schema.ListAttribute{Description: "List of allowed callback URLs for the OIDC client.", Computed: true, ElementType: types.StringType},
 		"logout_callback_urls":                   schema.ListAttribute{Description: "List of allowed logout callback URLs for the OIDC client; null when it has none.", Computed: true, ElementType: types.StringType},
 		"backchannel_logout_url":                 computedString("The OpenID Connect Back-Channel Logout URL of the client; null when it has none or the server predates Pocket ID 2.17.0."),
@@ -139,6 +147,10 @@ func clientModelFromAPI(ctx context.Context, api client.OIDCClient) clientModel 
 		ID:                                  types.StringValue(api.ID),
 		Name:                                types.StringValue(api.Name),
 		Description:                         types.StringValue(api.Description),
+		Notes:                               types.StringValue(api.Notes),
+		Disabled:                            types.BoolValue(api.Disabled),
+		DeviceCodeEnabled:                   types.BoolValue(api.DeviceCodeEnabled == nil || *api.DeviceCodeEnabled),
+		TokenSigningAlg:                     types.StringValue(api.TokenSigningAlg),
 		CallbackURLs:                        stringList(api.CallbackURLs),
 		LogoutCallbackURLs:                  stringList(api.LogoutCallbackURLs),
 		BackchannelLogoutURL:                optional(api.BackchannelLogoutURL),

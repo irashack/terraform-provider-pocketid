@@ -62,7 +62,7 @@ func testAccCheckServerGroups(names ...string) resource.TestCheckFunc {
 			} `json:"allowedUserGroups"`
 		}
 		id := s.RootModule().Resources["pocketid_client.test"].Primary.ID
-		if status, err := testAccAPI("GET", "/api/oidc/clients/"+id, nil, &got); err != nil || status != http.StatusOK {
+		if status, err := testAccAPI("GET", "/api/admin/clients/"+id, nil, &got); err != nil || status != http.StatusOK {
 			return fmt.Errorf("client read failed: HTTP %d %v", status, err)
 		}
 		var ids []string
@@ -133,7 +133,7 @@ func TestAccResourceClient_launchURLUnmanaged(t *testing.T) {
 			var got struct {
 				LaunchURL *string `json:"launchURL"`
 			}
-			if status, err := testAccAPI("GET", "/api/oidc/clients/"+id, nil, &got); err != nil || status != http.StatusOK {
+			if status, err := testAccAPI("GET", "/api/admin/clients/"+id, nil, &got); err != nil || status != http.StatusOK {
 				return fmt.Errorf("client read failed: HTTP %d %v", status, err)
 			}
 			value := ""

@@ -71,8 +71,11 @@ func TestApplicationConfigEmailSettingsDeprecation(t *testing.T) {
 	} {
 		deprecation := s.Attributes[attribute].GetDeprecationMessage()
 		assert.Contains(t, deprecation, replacement, attribute)
-		assert.Empty(t, s.Attributes[replacement].GetDeprecationMessage(), replacement)
 	}
+	// email_verification lives on; email_login_notification_mode went in
+	// Pocket ID 3 (each user chooses).
+	assert.Empty(t, s.Attributes["email_verification"].GetDeprecationMessage())
+	assert.Contains(t, s.Attributes["email_login_notification_mode"].GetDeprecationMessage(), "3.0.0")
 }
 
 // The payload carries only the keys the server reported, whatever is merged
@@ -290,4 +293,34 @@ func TestApplicationConfigReadUpgradesFrom31xState(t *testing.T) {
 	assert.Equal(t, "browserRecognition", state.EmailLoginNotificationMode.ValueString())
 	assert.Equal(t, "disabled", state.EmailVerification.ValueString())
 	assert.Equal(t, "Fixture", state.AppName.ValueString())
+}
+
+func TestSmtpProblems(t *testing.T) {
+	str := func(s string) *string { return &s }
+	assert.Empty(t, smtpProblems(&client.ApplicationConfig{EmailVerification: str("optional")}), "a server without smtpEnabled is not checked")
+	assert.Empty(t, smtpProblems(&client.ApplicationConfig{SmtpEnabled: str("false"), EmailVerification: str("disabled"), EmailLoginCodes: str("disabled")}))
+	assert.Len(t, smtpProblems(&client.ApplicationConfig{SmtpEnabled: str("false"), EmailVerification: str("optional"), EmailLoginCodes: str("optIn")}), 2)
+	assert.Equal(t, []string{`smtp_enabled "true" needs smtp_from`},
+		smtpProblems(&client.ApplicationConfig{SmtpEnabled: str("true"), SmtpHost: "smtp.example.invalid"}))
+	assert.Empty(t, smtpProblems(&client.ApplicationConfig{SmtpEnabled: str("true"), SmtpHost: "h", SmtpFrom: "f", EmailVerification: str("required")}))
+}
+
+// A write-only password is sent again when its server changes, even with the
+// same version: Pocket ID 3 refuses to keep it then.
+func TestAppConfigSecretSentWhenItsServerChanges(t *testing.T) {
+	smtp := appConfigSecrets[0]
+	model := func(host string) *applicationConfigModel {
+		return &applicationConfigModel{
+			SmtpHost: types.StringValue(host), SmtpPort: types.StringValue("587"),
+			SmtpPasswordWO: types.StringValue("configured"), SmtpPasswordWOVersion: types.StringValue("1"),
+		}
+	}
+	value, err := smtp.valueToSend(model("smtp.example.invalid"), model("smtp.example.invalid"), model("smtp.example.invalid"))
+	require.NoError(t, err)
+	assert.Nil(t, value, "the same server and version keep the password")
+
+	value, err = smtp.valueToSend(model("other.example.invalid"), model("other.example.invalid"), model("smtp.example.invalid"))
+	require.NoError(t, err)
+	require.NotNil(t, value)
+	assert.Equal(t, "configured", *value)
 }

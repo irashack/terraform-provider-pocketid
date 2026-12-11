@@ -20,6 +20,7 @@ import (
 // The data source lists the tokens the fixture holds, with their limits and
 // groups, and never their values (Pocket ID's list carries them).
 func TestAccSignupTokensDataSource_listsTokens(t *testing.T) {
+	testAccAllowTokenSignups(t)
 	testAccPreCheck(t)
 	ctx := context.Background()
 	c, err := client.NewClient(os.Getenv("POCKETID_BASE_URL"), os.Getenv("POCKETID_API_TOKEN"), false, 30)

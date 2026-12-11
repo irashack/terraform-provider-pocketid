@@ -44,6 +44,7 @@ resource "pocketid_group" "with_claims" {
 ### Optional
 
 - `custom_claims` (Map of String) Custom claims to include in the OIDC tokens of users in this group, as a map of claim name to value. Authoritative: the group has exactly these claims, and none when the attribute is omitted or `{}`. Keys and values must not be empty, and reserved claim names (such as `email`, `groups`, `sub`, `type`) are rejected at plan time, as Pocket-ID would reject them.
+- `notes` (String) Notes about the group, at most 5000 characters (Pocket ID 3). Kept as the server holds them when not set; "" removes them.
 
 ### Read-Only
 

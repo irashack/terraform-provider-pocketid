@@ -6,6 +6,8 @@ Credentials exist only in this process and child environment. No production URL
 or database input is accepted. The temporary container is removed on exit.
 """
 import hashlib
+import io
+import json
 import os
 import re
 from pathlib import Path
@@ -13,6 +15,7 @@ import secrets
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.request
@@ -126,8 +129,55 @@ def docker_run_command(name, envfile, version, platform):
             "ghcr.io/pocket-id/pocket-id:v" + version]
 
 
+# The tested servers. Pocket ID 3 moved the admin API under /api/admin, so
+# the provider no longer works with 2.x.
+VERSIONS = ("3.0.0",)
+
+# The official image runs as this user from Pocket ID 3 on, and its data
+# folder must stay writable by it.
+IMAGE_UID = 65532
+
+# Pocket ID 3 API keys carry scopes; the fixture's admin key has every one.
+ADMIN_API_KEY_SCOPES = json.dumps(["account:api-keys", "account:apps", "account:audit-logs", "account:passkeys", "account:read",
+                                   "account:write", "admin-access:write", "apis:read", "apis:write", "audit-logs:read",
+                                   "claim-mapping-policies:read", "claim-mapping-policies:write", "clients:read", "clients:write",
+                                   "config:read", "config:write", "groups:read", "groups:write", "users:invite",
+                                   "users:login-codes", "users:read", "users:write"], separators=(",", ":"))
+
+
+def insert_api_key(db, uid, token):
+    """Insert the fixture admin's API key, with every scope where the schema
+    stores scopes."""
+    columns = {r[1] for r in db.execute("PRAGMA table_info(api_keys)")}
+    values = [str(uuid.uuid4()), hashlib.sha256(token.encode()).hexdigest(), uid, "provider-fixture"]
+    extra_columns, extra_values = "", ""
+    if "scopes" in columns:
+        extra_columns, extra_values = ",scopes", ",CAST(? AS BLOB)"
+        values.append(ADMIN_API_KEY_SCOPES)
+    db.execute("INSERT INTO api_keys (id,key,user_id,name,created_at,expires_at" + extra_columns +
+               ") VALUES (?,?,?,?,datetime('now'),datetime('now','+1 day')" + extra_values + ")", values)
+
+
+def data_archive(data, owner=IMAGE_UID):
+    """A tar of the data folder's contents, owned by the image's user, for
+    `docker cp -a -`: a plain docker cp would leave the files to root, which
+    the image's user cannot open."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        for path in sorted(Path(data).rglob("*")):
+            info = archive.gettarinfo(str(path), arcname=str(path.relative_to(data)))
+            info.uid = info.gid = owner
+            info.uname = info.gname = ""
+            if info.isfile():
+                with open(path, "rb") as f:
+                    archive.addfile(info, f)
+            else:
+                archive.addfile(info)
+    return buffer.getvalue()
+
+
 def run(version, command):
-    if version not in ("2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.3"):
+    if version not in VERSIONS:
         raise ValueError("version must be in the tested matrix")
     os.umask(0o077)
     failure_log = os.environ.get("POCKETID_FIXTURE_FAILURE_LOG")
@@ -141,8 +191,7 @@ def run(version, command):
         name = "provider-fixture-" + uuid.uuid4().hex[:12]
         envfile = root / "container.env"
         envfile.write_text("APP_URL=http://localhost:1411\nENCRYPTION_KEY=" + secrets.token_hex(32) +
-                           "\nTRUST_PROXY=false\nVERSION_CHECK_DISABLED=true\nANALYTICS_DISABLED=true\n" + SCIM_ALLOWED_HOSTS + "\nPUID=" + str(os.getuid()) +
-                           "\nPGID=" + str(os.getgid()) + "\n")
+                           "\nTRUST_PROXY=false\nVERSION_CHECK_DISABLED=true\nANALYTICS_DISABLED=true\n" + SCIM_ALLOWED_HOSTS + "\n")
         created = False
         try:
             subprocess.run(docker_run_command(name, envfile, version, sys.platform), check=True, capture_output=True)
@@ -175,9 +224,8 @@ def run(version, command):
                 uid = str(uuid.uuid4())
                 db.execute("INSERT INTO users (id,email,username,first_name,last_name,display_name,is_admin,disabled,created_at) VALUES (?,?,?,?,?,?,1,0,datetime('now'))",
                            (uid,"fixture@example.invalid","fixture-admin","Fixture","Admin","Fixture Admin"))
-                db.execute("INSERT INTO api_keys (id,key,user_id,name,created_at,expires_at) VALUES (?,?,?,?,datetime('now'),datetime('now','+1 day'))",
-                           (str(uuid.uuid4()),hashlib.sha256(token.encode()).hexdigest(),uid,"provider-fixture"))
-            subprocess.run(["docker", "cp", str(data)+"/.", name+":/app/data"], check=True, capture_output=True)
+                insert_api_key(db, uid, token)
+            subprocess.run(["docker", "cp", "-a", "-", name+":/app/data"], input=data_archive(data), check=True, capture_output=True)
             subprocess.run(["docker", "start", name], check=True, capture_output=True)
             port = subprocess.check_output(["docker", "port", name, "1411/tcp"], text=True).strip().split(":")[-1]
             base = "http://127.0.0.1:" + port
@@ -189,7 +237,6 @@ def run(version, command):
                     time.sleep(0.5)
             req = urllib.request.Request(base+"/api/version/current", headers={"X-API-KEY":token})
             with urllib.request.urlopen(req,timeout=10) as response:
-                import json
                 if json.load(response).get("currentVersion", "").lstrip("v") != version:
                     raise RuntimeError("running version mismatch")
             env = dict(os.environ)

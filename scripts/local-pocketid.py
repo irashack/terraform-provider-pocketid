@@ -91,6 +91,29 @@ def free_port():
         return probe.getsockname()[1]
 
 
+# Pocket ID 3 gives an API key only the scopes stored with it. This is the list
+# its upgrade gives an existing administrator's key (pocket-id/upgrade
+# 20261101120000_api_key_scopes): every scope an API key can hold for an admin.
+ADMIN_API_KEY_SCOPES = json.dumps(["account:api-keys", "account:apps", "account:audit-logs", "account:passkeys", "account:read",
+                                   "account:write", "admin-access:write", "apis:read", "apis:write", "audit-logs:read",
+                                   "claim-mapping-policies:read", "claim-mapping-policies:write", "clients:read", "clients:write",
+                                   "config:read", "config:write", "groups:read", "groups:write", "users:invite",
+                                   "users:login-codes", "users:read", "users:write"], separators=(",", ":"))
+
+
+def insert_api_key(db, uid, token):
+    """Insert the fixture admin's API key, with every admin scope on a schema
+    that stores scopes (Pocket ID 3)."""
+    columns = {r[1] for r in db.execute("PRAGMA table_info(api_keys)")}
+    values = [str(uuid.uuid4()), hashlib.sha256(token.encode()).hexdigest(), uid, "provider-fixture"]
+    extra_columns, extra_values = "", ""
+    if "scopes" in columns:
+        extra_columns, extra_values = ",scopes", ",CAST(? AS BLOB)"
+        values.append(ADMIN_API_KEY_SCOPES)
+    db.execute("INSERT INTO api_keys (id,key,user_id,name,created_at,expires_at" + extra_columns +
+               ") VALUES (?,?,?,?,datetime('now'),datetime('now','+1 day')" + extra_values + ")", values)
+
+
 def seed(dbpath, token):
     with sqlite3.connect(dbpath) as db:
         cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}
@@ -101,8 +124,7 @@ def seed(dbpath, token):
         uid = str(uuid.uuid4())
         db.execute("INSERT INTO users (id,email,username,first_name,last_name,display_name,is_admin,disabled,created_at) VALUES (?,?,?,?,?,?,1,0,datetime('now'))",
                    (uid, "fixture@example.invalid", "fixture-admin", "Fixture", "Admin", "Fixture Admin"))
-        db.execute("INSERT INTO api_keys (id,key,user_id,name,created_at,expires_at) VALUES (?,?,?,?,datetime('now'),datetime('now','+1 day'))",
-                   (str(uuid.uuid4()), hashlib.sha256(token.encode()).hexdigest(), uid, "provider-fixture"))
+        insert_api_key(db, uid, token)
 
 
 def run(version, command):

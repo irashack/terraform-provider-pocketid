@@ -42,7 +42,7 @@ func TestGetBinaryUncached_BypassesCaches(t *testing.T) {
 
 	query := url.Values{"light": {"false"}}
 	for i := 0; i < 2; i++ {
-		body, mediaType, err := c.getBinaryUncached(context.Background(), "/api/oidc/clients/c1/logo", query, 1<<20)
+		body, mediaType, err := c.getBinaryUncached(context.Background(), "/api/admin/clients/c1/logo", query, 1<<20)
 		require.NoError(t, err)
 		assert.Equal(t, pngBytes, body)
 		assert.Equal(t, "image/png", mediaType)
@@ -53,7 +53,7 @@ func TestGetBinaryUncached_BypassesCaches(t *testing.T) {
 	var nonces []string
 	for _, r := range seen {
 		assert.Equal(t, http.MethodGet, r.Method)
-		assert.Equal(t, "/api/oidc/clients/c1/logo", r.URL.Path)
+		assert.Equal(t, "/api/admin/clients/c1/logo", r.URL.Path)
 		assert.Equal(t, "no-cache", r.Header.Get("Cache-Control"))
 		assert.Equal(t, "no-cache", r.Header.Get("Pragma"))
 		assert.Equal(t, "test-token", r.Header.Get("X-API-KEY"))
@@ -157,7 +157,7 @@ func TestGetBinaryUncached_Errors(t *testing.T) {
 			require.NoError(t, err)
 			c.retry = retryPolicy{maxAttempts: 3, backoffUnit: time.Millisecond, maxWait: time.Second, maxElapsed: 10 * time.Second}
 
-			_, _, err = c.getBinaryUncached(context.Background(), "/api/application-images/logo", nil, 0)
+			_, _, err = c.getBinaryUncached(context.Background(), "/api/application-assets/logo", nil, 0)
 			require.Error(t, err)
 			tc.check(t, err)
 			assert.Equal(t, tc.attempts, requests.Load())
@@ -195,7 +195,7 @@ func TestGetBinaryUncached_RetriesTransientFailures(t *testing.T) {
 	require.NoError(t, err)
 	c.retry = retryPolicy{maxAttempts: 3, backoffUnit: time.Millisecond, maxWait: time.Second, maxElapsed: 10 * time.Second}
 
-	body, mediaType, err := c.getBinaryUncached(context.Background(), "/api/oidc/clients/c1/logo", url.Values{"light": {"false"}}, 1<<20)
+	body, mediaType, err := c.getBinaryUncached(context.Background(), "/api/admin/clients/c1/logo", url.Values{"light": {"false"}}, 1<<20)
 	require.NoError(t, err)
 	assert.Equal(t, pngBytes, body)
 	assert.Equal(t, "image/png", mediaType)

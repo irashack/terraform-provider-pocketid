@@ -57,7 +57,7 @@ func (s *usersGroupsVerifyServer) start(t *testing.T) *client.Client {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": verifyUserID, "userGroups": groups})
 		}
 		switch r.Method + " " + r.URL.Path {
-		case "GET /api/users/" + verifyUserID:
+		case "GET /api/admin/users/" + verifyUserID:
 			s.gets++
 			if s.readFails || (s.failGetsFrom > 0 && s.gets >= s.failGetsFrom) {
 				status := http.StatusForbidden
@@ -72,7 +72,7 @@ func (s *usersGroupsVerifyServer) start(t *testing.T) *client.Client {
 				return
 			}
 			userJSON()
-		case "PUT /api/users/" + verifyUserID + "/user-groups":
+		case "PUT /api/admin/users/" + verifyUserID + "/user-groups":
 			s.puts++
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))

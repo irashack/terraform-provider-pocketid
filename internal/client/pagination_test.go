@@ -116,7 +116,7 @@ func TestListAll_ReturnsEveryPage(t *testing.T) {
 	for _, n := range []int{0, 1, 20, 21, 100, 101, 250} {
 		t.Run(fmt.Sprintf("%d groups", n), func(t *testing.T) {
 			s := &pagedServer{ids: makeIDs(n)}
-			groups, err := s.start(t, "/api/user-groups").ListUserGroups(context.Background())
+			groups, err := s.start(t, "/api/admin/user-groups").ListUserGroups(context.Background())
 			require.NoError(t, err)
 			assert.Equal(t, s.ids, groupIDs(groups))
 			wantPages := max(1, (n+99)/100)
@@ -130,7 +130,7 @@ func TestListAll_ReturnsEveryPage(t *testing.T) {
 		})
 		t.Run(fmt.Sprintf("%d clients", n), func(t *testing.T) {
 			s := &pagedServer{ids: makeIDs(n)}
-			clients, err := s.start(t, "/api/oidc/clients").ListClients(context.Background())
+			clients, err := s.start(t, "/api/admin/clients").ListClients(context.Background())
 			require.NoError(t, err)
 			assert.Equal(t, s.ids, clientIDs(clients))
 		})
@@ -141,7 +141,7 @@ func TestListAll_ReturnsEveryPage(t *testing.T) {
 // yields every object, because the walk follows totalPages.
 func TestListAll_FollowsServerPageSize(t *testing.T) {
 	s := &pagedServer{ids: makeIDs(101), forcedLimit: 20}
-	clients, err := s.start(t, "/api/oidc/clients").ListClients(context.Background())
+	clients, err := s.start(t, "/api/admin/clients").ListClients(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, s.ids, clientIDs(clients))
 	assert.Len(t, s.queries, 6)
@@ -162,7 +162,7 @@ func TestListAll_MalformedPaginationIsError(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := &pagedServer{ids: makeIDs(150), mutate: mutate}
-			groups, err := s.start(t, "/api/user-groups").ListUserGroups(context.Background())
+			groups, err := s.start(t, "/api/admin/user-groups").ListUserGroups(context.Background())
 			require.Error(t, err)
 			assert.Nil(t, groups)
 			assert.Contains(t, err.Error(), "refusing to guess")
@@ -186,7 +186,7 @@ func TestListAll_ChangedListIsReadAgainThenRefused(t *testing.T) {
 				duplicateSecondPage(page, resp)
 			}
 		}
-		groups, err := s.start(t, "/api/user-groups").ListUserGroups(context.Background())
+		groups, err := s.start(t, "/api/admin/user-groups").ListUserGroups(context.Background())
 		require.NoError(t, err)
 		assert.Equal(t, s.ids, groupIDs(groups))
 		assert.Len(t, s.queries, 4, "the walk is repeated once")
@@ -194,7 +194,7 @@ func TestListAll_ChangedListIsReadAgainThenRefused(t *testing.T) {
 	t.Run("object on two pages", func(t *testing.T) {
 		s := &pagedServer{ids: makeIDs(150)}
 		s.mutate = func(_ int, page int, resp map[string]any) { duplicateSecondPage(page, resp) }
-		_, err := s.start(t, "/api/user-groups").ListUserGroups(context.Background())
+		_, err := s.start(t, "/api/admin/user-groups").ListUserGroups(context.Background())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "changed while it was being read")
 		assert.Len(t, s.queries, 4, "two walks, no more")
@@ -206,7 +206,7 @@ func TestListAll_ChangedListIsReadAgainThenRefused(t *testing.T) {
 				resp["pagination"].(map[string]any)["totalItems"] = 151
 			}
 		}
-		_, err := s.start(t, "/api/oidc/clients").ListClients(context.Background())
+		_, err := s.start(t, "/api/admin/clients").ListClients(context.Background())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "changed while it was being read")
 	})
@@ -214,7 +214,7 @@ func TestListAll_ChangedListIsReadAgainThenRefused(t *testing.T) {
 
 func TestListAll_StopsAtPageCeiling(t *testing.T) {
 	s := &pagedServer{ids: makeIDs(1500), forcedLimit: 1}
-	_, err := s.start(t, "/api/user-groups").ListUserGroups(context.Background())
+	_, err := s.start(t, "/api/admin/user-groups").ListUserGroups(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "did not end after 1000 pages")
 	assert.Len(t, s.queries, 1000)
@@ -230,7 +230,7 @@ func TestListAll_ChecksEveryID(t *testing.T) {
 	for _, bad := range []string{"", "a/b", "a b", "https://client.example.com/m?x=1", "unsafe\u00e9id", "https://client.example.com/a\u0000b"} {
 		s := &pagedServer{ids: makeIDs(150)}
 		s.ids[120] = bad
-		_, err := s.start(t, "/api/user-groups").ListUserGroups(context.Background())
+		_, err := s.start(t, "/api/admin/user-groups").ListUserGroups(context.Background())
 		require.ErrorIs(t, err, client.ErrInvalidIdentifier, "%q", bad)
 		assert.Contains(t, err.Error(), "listing user groups: ")
 		assert.Contains(t, err.Error(), "is not a valid object ID")
@@ -244,7 +244,7 @@ func TestListAll_ChecksEveryID(t *testing.T) {
 		validUUID, "my-app", "..", "a", "https://client.example.com/oauth/metadata.json",
 		"https://client.example.com/a b/m\u00e9tadonn\u00e9es client.json",
 	}}
-	clients, err := s.start(t, "/api/oidc/clients").ListClients(context.Background())
+	clients, err := s.start(t, "/api/admin/clients").ListClients(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, s.ids, clientIDs(clients))
 }

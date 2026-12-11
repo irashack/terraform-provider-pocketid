@@ -44,7 +44,7 @@ func (f *b2Fake) handle(pattern string, h http.HandlerFunc) {
 }
 
 // handlePrefix registers a handler for every "METHOD /path/..." under a prefix
-// ("GET /api/user-groups/") that has no handler of its own.
+// ("GET /api/admin/user-groups/") that has no handler of its own.
 func (f *b2Fake) handlePrefix(pattern string, h http.HandlerFunc) {
 	f.prefixes[pattern] = h
 }
@@ -85,7 +85,7 @@ func (f *b2Fake) log() []string {
 	return append([]string(nil), f.requests...)
 }
 
-// count returns how many requests started with prefix ("GET /api/users").
+// count returns how many requests started with prefix ("GET /api/admin/users").
 func (f *b2Fake) count(prefix string) int {
 	n := 0
 	for _, r := range f.log() {

@@ -35,7 +35,7 @@ func (c *Client) CreateOneTimeAccessToken(ctx context.Context, userID string, re
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "POST", "/api/users/"+id+"/one-time-access-token", req)
+	body, err := c.doRequest(ctx, "POST", "/api/admin/users/"+id+"/one-time-access-token", req)
 	if err != nil {
 		return nil, err
 	}

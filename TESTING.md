@@ -144,6 +144,19 @@ version (`-ldflags '-X main.version=3.0.0'`) in a mirror. For 3.0.0:
 Add a supported version to a row when the release changes behavior that depends
 on it, and record in the release's evidence section what ran and what did not.
 
+### Upgrading across Pocket ID 3
+
+Provider 3.x cannot reach a Pocket ID 3 server and 4.x cannot reach a 2.x one,
+so the release proofs' in-place upgrade scripts start from 4.0.0 on (the
+workflow skips them for an older `old_version`). The 3.2.x to 4.0.0 upgrade
+goes with the server's own upgrade, and `tests/native/pocketid3_upgrade.py`
+proves it by hand: 3.2.4, from its verified release archive in a filesystem
+mirror, applies groups, a user, a client with a secret, a SCIM service
+provider and the application configuration (with a write-only SMTP password)
+on Pocket ID 2.19.3; the same data directory then starts on 3.0.0, which runs
+Pocket ID's upgrade tool, and the new build must plan the 3.2.4 state empty,
+apply nothing and read the user's groups through `pocketid_users`.
+
 ### The application-configuration script
 
 `application_config.py` seeds non-default settings and passwords through Pocket ID's

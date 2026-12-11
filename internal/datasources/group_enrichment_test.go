@@ -40,9 +40,9 @@ func TestGroupDataSource_Read_ReportsClaimsMembersAndClients(t *testing.T) {
 	group := b2GroupJSON(5, "ops")
 	group["customClaims"] = []any{map[string]any{"key": "tier", "value": "gold"}, map[string]any{"key": "region", "value": "eu"}}
 	group["users"] = []any{map[string]any{"id": b2UUID(101)}, map[string]any{"id": b2UUID(102)}}
-	group["allowedOidcClients"] = []any{map[string]any{"id": "grafana"}}
+	group["allowedClients"] = []any{map[string]any{"id": "grafana"}}
 	fake := newB2Fake(t)
-	fake.handle("GET /api/user-groups/"+b2UUID(5), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, http.StatusOK, group) })
+	fake.handle("GET /api/admin/user-groups/"+b2UUID(5), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, http.StatusOK, group) })
 	ds := b2Configure(t, datasources.NewGroupDataSource(), fake.client())
 
 	resp := b2Read(t, ds, map[string]tftypes.Value{"id": b2Str(b2UUID(5))})
@@ -67,9 +67,9 @@ func TestGroupDataSource_Read_EmptyGroupHasEmptyCollections(t *testing.T) {
 	group := b2GroupJSON(6, "empty")
 	group["customClaims"] = nil
 	group["users"] = nil
-	group["allowedOidcClients"] = nil
+	group["allowedClients"] = nil
 	fake := newB2Fake(t)
-	fake.handle("GET /api/user-groups/"+b2UUID(6), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, http.StatusOK, group) })
+	fake.handle("GET /api/admin/user-groups/"+b2UUID(6), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, http.StatusOK, group) })
 	ds := b2Configure(t, datasources.NewGroupDataSource(), fake.client())
 
 	resp := b2Read(t, ds, map[string]tftypes.Value{"id": b2Str(b2UUID(6))})
@@ -105,7 +105,7 @@ func newB2GroupListFixture(groups, users, clients int) b2GroupListFixture {
 	for i := 0; i < groups; i++ {
 		g := b2GroupJSON(i+1, fmt.Sprintf("team-%d", i+1))
 		delete(g, "users")
-		delete(g, "allowedOidcClients")
+		delete(g, "allowedClients")
 		g["userCount"] = counts[i]
 		g["customClaims"] = []any{map[string]any{"key": "n", "value": fmt.Sprint(i + 1)}}
 		f.groups = append(f.groups, g)
@@ -126,9 +126,9 @@ func newB2GroupListFixture(groups, users, clients int) b2GroupListFixture {
 }
 
 func (f b2GroupListFixture) serve(fake *b2Fake) {
-	fake.handle("GET /api/user-groups", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, f.groups) })
-	fake.handle("GET /api/users", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, f.users) })
-	fake.handle("GET /api/oidc/clients", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, f.clients) })
+	fake.handle("GET /api/admin/user-groups", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, f.groups) })
+	fake.handle("GET /api/admin/users", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, f.users) })
+	fake.handle("GET /api/admin/clients", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, f.clients) })
 }
 
 type b2GroupsRow struct {
@@ -186,9 +186,9 @@ func TestGroupsDataSource_Read_BuildsRelationsFromBulkLists(t *testing.T) {
 	assert.Contains(t, rows[(249)%7].MemberIDs, b2UUID(1249), "the last user, on the third page, is counted")
 	assert.Contains(t, rows[1].AllowedClientIDs, "client-1")
 
-	assert.Zero(t, fake.count("GET /api/user-groups/"), "no group is read on its own")
-	assert.Equal(t, 3, fake.count("GET /api/users"))
-	assert.Equal(t, 1, fake.count("GET /api/oidc/clients"))
+	assert.Zero(t, fake.count("GET /api/admin/user-groups/"), "no group is read on its own")
+	assert.Equal(t, 3, fake.count("GET /api/admin/users"))
+	assert.Equal(t, 1, fake.count("GET /api/admin/clients"))
 }
 
 // user_count describes the same memberships as member_ids. The group list's own
@@ -246,13 +246,13 @@ func TestGroupsDataSource_Read_FallsBackToPerGroupReadsOnServers214(t *testing.T
 	f.clients = []any{map[string]any{"id": "client-a", "name": "a", "allowedUserGroupsCount": 1}}
 	fake := newB2Fake(t)
 	f.serve(fake)
-	fake.handlePrefix("GET /api/user-groups/", func(w http.ResponseWriter, r *http.Request) {
-		id := strings.TrimPrefix(r.URL.Path, "/api/user-groups/")
+	fake.handlePrefix("GET /api/admin/user-groups/", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Path, "/api/admin/user-groups/")
 		group := b2GroupJSON(1, "x")
 		group["id"] = id
-		group["allowedOidcClients"] = []any{}
+		group["allowedClients"] = []any{}
 		if id == b2UUID(2) {
-			group["allowedOidcClients"] = []any{map[string]any{"id": "client-a"}}
+			group["allowedClients"] = []any{map[string]any{"id": "client-a"}}
 		}
 		b2JSON(w, http.StatusOK, group)
 	})
@@ -261,15 +261,15 @@ func TestGroupsDataSource_Read_FallsBackToPerGroupReadsOnServers214(t *testing.T
 	require.Len(t, rows, 4)
 	assert.Equal(t, []string{"client-a"}, rows[1].AllowedClientIDs)
 	assert.Empty(t, rows[0].AllowedClientIDs)
-	assert.Equal(t, 4, fake.count("GET /api/user-groups/"), "one read per group, and only there")
-	assert.Equal(t, 1, fake.count("GET /api/users"))
+	assert.Equal(t, 4, fake.count("GET /api/admin/user-groups/"), "one read per group, and only there")
+	assert.Equal(t, 1, fake.count("GET /api/admin/users"))
 }
 
 func TestGroupsDataSource_Read_ReportsAFailedBulkRead(t *testing.T) {
 	f := newB2GroupListFixture(2, 1, 0)
 	fake := newB2Fake(t)
 	f.serve(fake)
-	fake.handle("GET /api/users", func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, 403, map[string]any{"error": "no"}) })
+	fake.handle("GET /api/admin/users", func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, 403, map[string]any{"error": "no"}) })
 	ds := b2Configure(t, datasources.NewGroupsDataSource(), fake.client())
 
 	resp := b2Read(t, ds, nil)
@@ -286,8 +286,8 @@ func TestUserDataSources_Read_ReportCustomClaims(t *testing.T) {
 		map[string]any{"id": b2UUID(2), "username": "bob", "email": "bob@example.com", "userGroups": nil, "customClaims": nil},
 	}
 	fake := newB2Fake(t)
-	fake.handle("GET /api/users", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, users) })
-	fake.handle("GET /api/users/"+b2UUID(1), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, 200, users[0]) })
+	fake.handle("GET /api/admin/users", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, users) })
+	fake.handle("GET /api/admin/users/"+b2UUID(1), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, 200, users[0]) })
 	c := fake.client()
 
 	single := b2Read(t, b2Configure(t, datasources.NewUserDataSource(), c), map[string]tftypes.Value{"id": b2Str(b2UUID(1))})
@@ -311,8 +311,8 @@ func TestUserDataSources_Read_ReportCustomClaims(t *testing.T) {
 func TestUserDataSources_Read_UserWithoutEmailHasNullEmail(t *testing.T) {
 	user := map[string]any{"id": b2UUID(3), "username": "carol", "email": nil, "userGroups": nil, "customClaims": nil}
 	fake := newB2Fake(t)
-	fake.handle("GET /api/users", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, []any{user}) })
-	fake.handle("GET /api/users/"+b2UUID(3), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, 200, user) })
+	fake.handle("GET /api/admin/users", func(w http.ResponseWriter, r *http.Request) { b2Paginate(w, r, []any{user}) })
+	fake.handle("GET /api/admin/users/"+b2UUID(3), func(w http.ResponseWriter, _ *http.Request) { b2JSON(w, 200, user) })
 	c := fake.client()
 
 	single := b2Read(t, b2Configure(t, datasources.NewUserDataSource(), c), map[string]tftypes.Value{"id": b2Str(b2UUID(3))})

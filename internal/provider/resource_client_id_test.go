@@ -30,7 +30,7 @@ resource "pocketid_client" "test" {
 
 func testAccClientExists(id string, want bool) resource.TestCheckFunc {
 	return func(*terraform.State) error {
-		status, err := testAccAPI("GET", "/api/oidc/clients/"+id, nil, nil)
+		status, err := testAccAPI("GET", "/api/admin/clients/"+id, nil, nil)
 		if err != nil {
 			return err
 		}

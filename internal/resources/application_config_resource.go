@@ -119,6 +119,17 @@ type applicationConfigModel struct {
 	EmailLoginNotificationMode    types.String `tfsdk:"email_login_notification_mode"`
 	EmailVerificationEnabled      types.String `tfsdk:"email_verification_enabled"`
 	EmailVerification             types.String `tfsdk:"email_verification"`
+
+	// Pocket ID 3 settings; null on older servers.
+	AutoCreateClientSecret          types.String `tfsdk:"auto_create_client_secret"`
+	SmtpEnabled                     types.String `tfsdk:"smtp_enabled"`
+	EmailLoginCodes                 types.String `tfsdk:"email_login_codes"`
+	EmailLoginCodesForAdmins        types.String `tfsdk:"email_login_codes_for_admins"`
+	DeviceLoginEnabled              types.String `tfsdk:"device_login_enabled"`
+	WebauthnAttestation             types.String `tfsdk:"webauthn_attestation"`
+	LdapAllowProfilePictureOverride types.String `tfsdk:"ldap_allow_profile_picture_override"`
+	LdapAttributeUserLanguage       types.String `tfsdk:"ldap_attribute_user_language"`
+	EnabledFeatures                 types.String `tfsdk:"enabled_features"`
 }
 
 // applicationConfigToModel maps a client.ApplicationConfig onto the framework
@@ -130,12 +141,12 @@ func applicationConfigToModel(cfg *client.ApplicationConfig, m *applicationConfi
 	m.SessionDuration = types.StringValue(cfg.SessionDuration)
 	m.HomePageURL = types.StringValue(cfg.HomePageURL)
 	m.EmailsVerified = types.StringValue(cfg.EmailsVerified)
-	m.DisableAnimations = types.StringValue(cfg.DisableAnimations)
+	m.DisableAnimations = types.StringPointerValue(cfg.DisableAnimations)
 	m.AllowOwnAccountEdit = types.StringValue(cfg.AllowOwnAccountEdit)
 	m.AllowUserSignups = types.StringValue(cfg.AllowUserSignups)
 	m.SignupDefaultUserGroupIDs = types.StringValue(cfg.SignupDefaultUserGroupIDs)
 	m.SignupDefaultCustomClaims = types.StringValue(cfg.SignupDefaultCustomClaims)
-	m.AccentColor = types.StringValue(cfg.AccentColor)
+	m.AccentColor = types.StringPointerValue(cfg.AccentColor)
 	m.RequireUserEmail = types.StringValue(cfg.RequireUserEmail)
 
 	m.WebauthnUserVerification = types.StringValue(cfg.WebauthnUserVerification)
@@ -151,9 +162,9 @@ func applicationConfigToModel(cfg *client.ApplicationConfig, m *applicationConfi
 	m.SmtpTls = types.StringValue(cfg.SmtpTls)
 	m.SmtpSkipCertVerify = types.StringValue(cfg.SmtpSkipCertVerify)
 
-	m.EmailOneTimeAccessAsAdminEnabled = types.StringValue(cfg.EmailOneTimeAccessAsAdminEnabled)
-	m.EmailOneTimeAccessAsUnauthenticatedEnabled = types.StringValue(cfg.EmailOneTimeAccessAsUnauthenticatedEnabled)
-	m.EmailApiKeyExpirationEnabled = types.StringValue(cfg.EmailApiKeyExpirationEnabled)
+	m.EmailOneTimeAccessAsAdminEnabled = types.StringPointerValue(cfg.EmailOneTimeAccessAsAdminEnabled)
+	m.EmailOneTimeAccessAsUnauthenticatedEnabled = types.StringPointerValue(cfg.EmailOneTimeAccessAsUnauthenticatedEnabled)
+	m.EmailApiKeyExpirationEnabled = types.StringPointerValue(cfg.EmailApiKeyExpirationEnabled)
 
 	m.LdapEnabled = types.StringValue(cfg.LdapEnabled)
 	m.LdapUrl = types.StringValue(cfg.LdapUrl)
@@ -185,6 +196,17 @@ func applicationConfigToModel(cfg *client.ApplicationConfig, m *applicationConfi
 	m.EmailLoginNotificationMode = types.StringPointerValue(cfg.EmailLoginNotificationMode)
 	m.EmailVerificationEnabled = types.StringPointerValue(cfg.EmailVerificationEnabled)
 	m.EmailVerification = types.StringPointerValue(cfg.EmailVerification)
+
+	// Pocket ID 3 settings; null on a server that does not have them.
+	m.AutoCreateClientSecret = types.StringPointerValue(cfg.AutoCreateClientSecret)
+	m.SmtpEnabled = types.StringPointerValue(cfg.SmtpEnabled)
+	m.EmailLoginCodes = types.StringPointerValue(cfg.EmailLoginCodes)
+	m.EmailLoginCodesForAdmins = types.StringPointerValue(cfg.EmailLoginCodesForAdmins)
+	m.DeviceLoginEnabled = types.StringPointerValue(cfg.DeviceLoginEnabled)
+	m.WebauthnAttestation = types.StringPointerValue(cfg.WebauthnAttestation)
+	m.LdapAllowProfilePictureOverride = types.StringPointerValue(cfg.LdapAllowProfilePictureOverride)
+	m.LdapAttributeUserLanguage = types.StringPointerValue(cfg.LdapAttributeUserLanguage)
+	m.EnabledFeatures = types.StringPointerValue(cfg.EnabledFeatures)
 }
 
 // mergedString returns the configured value if it is set (known and
@@ -211,12 +233,12 @@ func modelToApplicationConfig(plan *applicationConfigModel, current *client.Appl
 	cfg.SessionDuration = mergedString(plan.SessionDuration, current.SessionDuration)
 	cfg.HomePageURL = mergedString(plan.HomePageURL, current.HomePageURL)
 	cfg.EmailsVerified = mergedString(plan.EmailsVerified, current.EmailsVerified)
-	cfg.DisableAnimations = mergedString(plan.DisableAnimations, current.DisableAnimations)
+	cfg.DisableAnimations = mergedPointer(plan.DisableAnimations, current.DisableAnimations)
 	cfg.AllowOwnAccountEdit = mergedString(plan.AllowOwnAccountEdit, current.AllowOwnAccountEdit)
 	cfg.AllowUserSignups = mergedString(plan.AllowUserSignups, current.AllowUserSignups)
 	cfg.SignupDefaultUserGroupIDs = mergedString(plan.SignupDefaultUserGroupIDs, current.SignupDefaultUserGroupIDs)
 	cfg.SignupDefaultCustomClaims = mergedString(plan.SignupDefaultCustomClaims, current.SignupDefaultCustomClaims)
-	cfg.AccentColor = mergedString(plan.AccentColor, current.AccentColor)
+	cfg.AccentColor = mergedPointer(plan.AccentColor, current.AccentColor)
 	cfg.RequireUserEmail = mergedString(plan.RequireUserEmail, current.RequireUserEmail)
 
 	cfg.WebauthnUserVerification = mergedString(plan.WebauthnUserVerification, current.WebauthnUserVerification)
@@ -232,9 +254,9 @@ func modelToApplicationConfig(plan *applicationConfigModel, current *client.Appl
 	cfg.SmtpTls = mergedString(plan.SmtpTls, current.SmtpTls)
 	cfg.SmtpSkipCertVerify = mergedString(plan.SmtpSkipCertVerify, current.SmtpSkipCertVerify)
 
-	cfg.EmailOneTimeAccessAsAdminEnabled = mergedString(plan.EmailOneTimeAccessAsAdminEnabled, current.EmailOneTimeAccessAsAdminEnabled)
-	cfg.EmailOneTimeAccessAsUnauthenticatedEnabled = mergedString(plan.EmailOneTimeAccessAsUnauthenticatedEnabled, current.EmailOneTimeAccessAsUnauthenticatedEnabled)
-	cfg.EmailApiKeyExpirationEnabled = mergedString(plan.EmailApiKeyExpirationEnabled, current.EmailApiKeyExpirationEnabled)
+	cfg.EmailOneTimeAccessAsAdminEnabled = mergedPointer(plan.EmailOneTimeAccessAsAdminEnabled, current.EmailOneTimeAccessAsAdminEnabled)
+	cfg.EmailOneTimeAccessAsUnauthenticatedEnabled = mergedPointer(plan.EmailOneTimeAccessAsUnauthenticatedEnabled, current.EmailOneTimeAccessAsUnauthenticatedEnabled)
+	cfg.EmailApiKeyExpirationEnabled = mergedPointer(plan.EmailApiKeyExpirationEnabled, current.EmailApiKeyExpirationEnabled)
 
 	cfg.LdapEnabled = mergedString(plan.LdapEnabled, current.LdapEnabled)
 	cfg.LdapUrl = mergedString(plan.LdapUrl, current.LdapUrl)
@@ -276,6 +298,18 @@ func modelToApplicationConfig(plan *applicationConfigModel, current *client.Appl
 	if current.EmailLoginNotificationMode != nil {
 		cfg.EmailLoginNotificationEnabled = nil
 	}
+	// Pocket ID 3 settings: sent only to a server that reported them
+	// (applyConfig refuses a planned value for any other).
+	cfg.AutoCreateClientSecret = mergedPointer(plan.AutoCreateClientSecret, current.AutoCreateClientSecret)
+	cfg.SmtpEnabled = mergedPointer(plan.SmtpEnabled, current.SmtpEnabled)
+	cfg.EmailLoginCodes = mergedPointer(plan.EmailLoginCodes, current.EmailLoginCodes)
+	cfg.EmailLoginCodesForAdmins = mergedPointer(plan.EmailLoginCodesForAdmins, current.EmailLoginCodesForAdmins)
+	cfg.DeviceLoginEnabled = mergedPointer(plan.DeviceLoginEnabled, current.DeviceLoginEnabled)
+	cfg.WebauthnAttestation = mergedPointer(plan.WebauthnAttestation, current.WebauthnAttestation)
+	cfg.LdapAllowProfilePictureOverride = mergedPointer(plan.LdapAllowProfilePictureOverride, current.LdapAllowProfilePictureOverride)
+	cfg.LdapAttributeUserLanguage = mergedPointer(plan.LdapAttributeUserLanguage, current.LdapAttributeUserLanguage)
+	cfg.EnabledFeatures = mergedPointer(plan.EnabledFeatures, current.EnabledFeatures)
+
 	if current.EmailVerification != nil {
 		cfg.EmailVerificationEnabled = nil
 	}
@@ -311,6 +345,33 @@ func emailVerificationRequiredProblems(requireUserEmail, emailsVerified, smtpHos
 	}
 	if smtpFrom != nil && *smtpFrom == "" {
 		problems = append(problems, "smtp_from must be set")
+	}
+	return problems
+}
+
+// smtpProblems names what Pocket ID 3 refuses about the merged e-mail
+// settings: e-mail verification or login codes without smtp_enabled, and
+// smtp_enabled without an SMTP host and sender. Servers without smtpEnabled
+// are not checked.
+func smtpProblems(cfg *client.ApplicationConfig) []string {
+	if cfg.SmtpEnabled == nil {
+		return nil
+	}
+	var problems []string
+	if *cfg.SmtpEnabled != "true" {
+		if cfg.EmailVerification != nil && *cfg.EmailVerification != "disabled" {
+			problems = append(problems, `email_verification other than "disabled" needs smtp_enabled "true"`)
+		}
+		if cfg.EmailLoginCodes != nil && *cfg.EmailLoginCodes != "disabled" {
+			problems = append(problems, `email_login_codes other than "disabled" needs smtp_enabled "true"`)
+		}
+		return problems
+	}
+	if cfg.SmtpHost == "" {
+		problems = append(problems, `smtp_enabled "true" needs smtp_host`)
+	}
+	if cfg.SmtpFrom == "" {
+		problems = append(problems, `smtp_enabled "true" needs smtp_from`)
 	}
 	return problems
 }
@@ -516,6 +577,11 @@ func (r *applicationConfigResource) applyConfig(ctx context.Context, config, pla
 			return
 		}
 	}
+	if problems := smtpProblems(payload); len(problems) > 0 {
+		diags.AddAttributeError(path.Root("smtp_enabled"), "E-mail settings need SMTP",
+			"Pocket ID refuses this configuration: "+strings.Join(problems, "; ")+". Nothing was changed.")
+		return
+	}
 	for _, secret := range appConfigSecrets {
 		if value, ok := writeOnly[secret.attribute]; ok {
 			*secret.server(payload) = value
@@ -580,10 +646,19 @@ func appConfigUnstoredSettings(current, sent, updated *client.ApplicationConfig)
 		if (current.Reported(key) && value == before[key]) || value == after[key] {
 			continue
 		}
+		// Pocket ID 3 reports a secret it holds only as a marker.
+		if appConfigSecretKey(key) && value != "" && after[key] == client.RedactedSecret {
+			continue
+		}
 		unstored = append(unstored, appConfigSettingName(key))
 	}
 	sort.Strings(unstored)
 	return unstored
+}
+
+// appConfigSecretKey reports whether key is one of the secret settings.
+func appConfigSecretKey(key string) bool {
+	return key == "smtpPassword" || key == "ldapBindPassword"
 }
 
 // appConfigSettingName is the attribute for key, or key itself for a setting

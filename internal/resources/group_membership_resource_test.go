@@ -131,7 +131,7 @@ func groupMembershipTestServer(t *testing.T, userID string, initialGroups []stri
 		}
 
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/users/"+userID:
+		case r.Method == http.MethodGet && r.URL.Path == "/api/admin/users/"+userID:
 			mu.Lock()
 			groups := make([]client.UserGroup, 0, len(current))
 			for _, id := range current {
@@ -140,7 +140,7 @@ func groupMembershipTestServer(t *testing.T, userID string, initialGroups []stri
 			mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(usersGroupsFakeUserBody(userID, groups))
-		case r.Method == http.MethodPut && r.URL.Path == "/api/users/"+userID+"/user-groups":
+		case r.Method == http.MethodPut && r.URL.Path == "/api/admin/users/"+userID+"/user-groups":
 			var req client.UpdateUserGroupsRequest
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			mu.Lock()

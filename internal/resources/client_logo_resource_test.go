@@ -123,26 +123,26 @@ func (f *clientLogoFake) serve(t *testing.T) *client.Client {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		switch r.Method + " " + r.URL.Path {
-		case "GET /api/oidc/clients/app":
+		case "GET /api/admin/clients/app":
 			if f.clientStatus != 0 {
 				w.WriteHeader(f.clientStatus)
 				if f.clientStatus == http.StatusNotFound {
-					_, _ = fmt.Fprint(w, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`)
+					_, _ = fmt.Fprint(w, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`)
 				}
 				return
 			}
 			_, _ = fmt.Fprintf(w, `{"id":"app","name":"app","callbackURLs":[],"hasLogo":%t,"hasDarkLogo":%t,"allowedUserGroups":[]}`, f.hasLogo, f.hasDarkLogo)
-		case "GET /api/oidc/clients/app/logo":
+		case "GET /api/clients/app/logo":
 			if (r.URL.Query().Get("light") == "true" && !f.hasLogo) || (!f.hasLogo && !f.hasDarkLogo) {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = fmt.Fprint(w, `{"error":"Image not found","code":"image_not_found"}`)
 				return
 			}
 			_, _ = fmt.Fprint(w, "served")
-		case "POST /api/oidc/clients/app/logo":
+		case "POST /api/admin/clients/app/logo":
 			f.uploads = append(f.uploads, r.URL.RawQuery)
 			w.WriteHeader(f.uploadStatus)
-		case "DELETE /api/oidc/clients/app/logo":
+		case "DELETE /api/admin/clients/app/logo":
 			f.deletes = append(f.deletes, r.URL.RawQuery)
 			w.WriteHeader(f.deleteStatus)
 			if f.deleteStatus == http.StatusNotFound {
@@ -352,12 +352,12 @@ func (s *clientLogoCachingServer) serve(t *testing.T) *client.Client {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		switch r.Method + " " + r.URL.Path {
-		case "GET /api/oidc/clients/app":
+		case "GET /api/admin/clients/app":
 			_, _ = fmt.Fprint(w, `{"id":"app","name":"app","callbackURLs":[],"hasLogo":true,"allowedUserGroups":[]}`)
-		case "POST /api/oidc/clients/app/logo":
+		case "POST /api/admin/clients/app/logo":
 			s.current = []byte("stored:new")
 			w.WriteHeader(http.StatusNoContent)
-		case "GET /api/oidc/clients/app/logo":
+		case "GET /api/clients/app/logo":
 			key := r.URL.RequestURI()
 			bypass := false
 			if s.mode == "path" {

@@ -56,8 +56,10 @@ type appConfigSetting struct {
 	// (it was replaced by the setting named in replacedBy); empty for a key
 	// every supported release has. Setting it on such a release is refused.
 	removedIn string
-	// replacedBy is the attribute that took the place of a removed key.
-	replacedBy string
+	// replacedBy is the attribute that took the place of a removed key;
+	// empty when nothing did, and removedNote then says what to do instead.
+	replacedBy  string
+	removedNote string
 }
 
 // versionDependent reports whether only some supported releases have the key.
@@ -71,13 +73,30 @@ func (s appConfigSetting) versionDependent() bool {
 // version is a server before 2.3.0 (no version endpoint), older than every
 // version a setting is introduced or removed in.
 func (s appConfigSetting) supportedOn(version string) bool {
-	if s.minVersion != "" {
-		return version != "" && semver.Compare("v"+version, "v"+s.minVersion) >= 0
+	if s.minVersion != "" && (version == "" || semver.Compare("v"+version, "v"+s.minVersion) < 0) {
+		return false
 	}
-	if s.removedIn != "" {
-		return version == "" || semver.Compare("v"+version, "v"+s.removedIn) < 0
+	if s.removedIn != "" && version != "" && semver.Compare("v"+version, "v"+s.removedIn) >= 0 {
+		return false
 	}
 	return true
+}
+
+// removedVerb is "replaced" for a key another took the place of, else
+// "removed".
+func (s appConfigSetting) removedVerb() string {
+	if s.replacedBy != "" {
+		return "replaced"
+	}
+	return "removed"
+}
+
+// instead is what to use in place of a removed key, as a clause.
+func (s appConfigSetting) instead() string {
+	if s.replacedBy != "" {
+		return "use " + s.replacedBy + " instead"
+	}
+	return s.removedNote
 }
 
 // deprecation is the schema's deprecation message for a removed key, or "".
@@ -85,15 +104,19 @@ func (s appConfigSetting) deprecation() string {
 	if s.removedIn == "" {
 		return ""
 	}
-	return fmt.Sprintf("Pocket ID %s replaced this setting with %s. Use %s; this attribute only works on older servers and is refused on %s or later.", s.removedIn, s.replacedBy, s.replacedBy, s.removedIn)
+	return fmt.Sprintf("Pocket ID %s %s this setting; %s. This attribute only works on older servers and is refused on %s or later.", s.removedIn, s.removedVerb(), s.instead(), s.removedIn)
 }
 
 // unreportedDetail is the apply error for this setting being configured
 // although the server did not report its key.
 func (s appConfigSetting) unreportedDetail() string {
+	if s.removedIn != "" && s.minVersion != "" {
+		return fmt.Sprintf("%s requires Pocket ID %s or later and was %s in %s, and this server does not have the setting. Nothing was changed. Remove %s from the configuration; %s.",
+			s.attribute, s.minVersion, s.removedVerb(), s.removedIn, s.attribute, s.instead())
+	}
 	if s.removedIn != "" {
-		return fmt.Sprintf("%s was replaced in Pocket ID %s and this server does not have it. Nothing was changed. Remove %s from the configuration and use %s instead.",
-			s.attribute, s.removedIn, s.attribute, s.replacedBy)
+		return fmt.Sprintf("%s was %s in Pocket ID %s and this server does not have it. Nothing was changed. Remove %s from the configuration; %s.",
+			s.attribute, s.removedVerb(), s.removedIn, s.attribute, s.instead())
 	}
 	return fmt.Sprintf("%s requires Pocket ID %s or later, and this server does not have the setting. Nothing was changed. Remove %s from the configuration.", s.attribute, s.minVersion, s.attribute)
 }
@@ -109,9 +132,9 @@ func (s appConfigSetting) unsupportedDetail(running string, nothingChanged bool)
 	if nothingChanged {
 		tail = " Nothing was changed."
 	}
-	if s.removedIn != "" {
-		return fmt.Sprintf("%s was replaced in Pocket ID %s and the server runs %s, which no longer has it.%s Remove %s from the configuration and use %s instead.",
-			s.attribute, s.removedIn, running, tail, s.attribute, s.replacedBy)
+	if s.removedIn != "" && running != "a release before 2.3.0" && semver.Compare("v"+running, "v"+s.removedIn) >= 0 {
+		return fmt.Sprintf("%s was %s in Pocket ID %s and the server runs %s, which no longer has it.%s Remove %s from the configuration; %s.",
+			s.attribute, s.removedVerb(), s.removedIn, running, tail, s.attribute, s.instead())
 	}
 	return fmt.Sprintf("%s requires Pocket ID %s or later; the server runs %s, which does not have this setting.%s Remove %s from the configuration.",
 		s.attribute, s.minVersion, running, tail, s.attribute)
@@ -394,6 +417,8 @@ func appConfigEmail(value string) string {
 const (
 	appConfigBooleanFormat = `"true" or "false"`
 	appConfigAutoCreateKey = "autoCreateOidcClientSecret"
+	// appConfigAutoCreateKeyV3 is Pocket ID 3's name for it.
+	appConfigAutoCreateKeyV3 = "autoCreateClientSecret"
 )
 
 // appConfigSettings lists every attribute of pocketid_application_config
@@ -406,12 +431,12 @@ var appConfigSettings = []appConfigSetting{
 	{attribute: "session_duration", key: "sessionDuration", about: "How long a sign-in session lasts, in minutes.", format: "a whole number of minutes, at least 1", rule: appConfigSessionDuration, defaultValue: "60", required: true},
 	{attribute: "home_page_url", key: "homePageUrl", about: "Where Pocket ID sends users after they sign in to it directly.", format: "a URL or path", defaultValue: "/settings/account", required: true},
 	{attribute: "emails_verified", key: "emailsVerified", about: "Whether user e-mail addresses are considered verified.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true},
-	{attribute: "disable_animations", key: "disableAnimations", about: "Whether to disable UI animations.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true},
+	{attribute: "disable_animations", key: "disableAnimations", about: "Whether to disable UI animations.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, removedIn: "3.0.0", removedNote: "Pocket ID 3 follows each browser's reduced-motion setting"},
 	{attribute: "allow_own_account_edit", key: "allowOwnAccountEdit", about: "Whether users can edit their own account details.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "true", required: true},
 	{attribute: "allow_user_signups", key: "allowUserSignups", about: "Who can create an account.", format: `"disabled", "withToken" (with a signup token only) or "open"`, rule: appConfigOneOf("disabled", "withToken", "open"), defaultValue: "disabled", required: true},
 	{attribute: "signup_default_user_group_ids", key: "signupDefaultUserGroupIDs", about: "The user groups every new user is added to.", format: `a JSON array of user group IDs, such as ["<group-id>"]; "[]" for none`, rule: appConfigJSONStringArray, defaultValue: "[]"},
 	{attribute: "signup_default_custom_claims", key: "signupDefaultCustomClaims", about: "The custom claims every new user gets.", format: `a JSON array of objects with string "key" and "value" properties, such as [{"key":"department","value":"it"}]; "[]" for none`, rule: appConfigJSONCustomClaims, defaultValue: "[]"},
-	{attribute: "accent_color", key: "accentColor", about: "The accent color of the UI.", format: `"default" or a CSS color`, defaultValue: "default"},
+	{attribute: "accent_color", key: "accentColor", about: "The accent color of the UI.", format: `"default" or a CSS color`, defaultValue: "default", removedIn: "3.0.0", removedNote: "set colors under Administration, Appearance in Pocket ID 3"},
 	{attribute: "require_user_email", key: "requireUserEmail", about: "Whether every user must have an e-mail address.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "true", required: true},
 
 	{attribute: "webauthn_user_verification", key: "webauthnUserVerification", about: "Whether passkey sign-in requires user verification.", format: `"required" or "preferred"`, rule: appConfigOneOf("required", "preferred"), defaultValue: "required", required: true},
@@ -427,11 +452,11 @@ var appConfigSettings = []appConfigSetting{
 	{attribute: "smtp_tls", key: "smtpTls", about: "How the SMTP connection is secured.", format: `"none", "starttls" or "tls"`, rule: appConfigOneOf("none", "starttls", "tls"), defaultValue: "none", required: true},
 	{attribute: "smtp_skip_cert_verify", key: "smtpSkipCertVerify", about: "Whether to skip verifying the SMTP server's certificate.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true},
 
-	{attribute: "email_one_time_access_as_admin_enabled", key: "emailOneTimeAccessAsAdminEnabled", about: "Whether administrators can e-mail users a one-time sign-in link.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true},
-	{attribute: "email_one_time_access_as_unauthenticated_enabled", key: "emailOneTimeAccessAsUnauthenticatedEnabled", about: "Whether users can request a one-time sign-in link by e-mail without signing in.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true},
+	{attribute: "email_one_time_access_as_admin_enabled", key: "emailOneTimeAccessAsAdminEnabled", about: "Whether administrators can e-mail users a one-time sign-in link.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, removedIn: "3.0.0", removedNote: "in Pocket ID 3 administrators can always e-mail login codes once smtp_enabled is \"true\""},
+	{attribute: "email_one_time_access_as_unauthenticated_enabled", key: "emailOneTimeAccessAsUnauthenticatedEnabled", about: "Whether users can request a one-time sign-in link by e-mail without signing in.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, removedIn: "3.0.0", replacedBy: "email_login_codes"},
 	{attribute: "email_login_notification_enabled", key: "emailLoginNotificationEnabled", about: "Whether users are e-mailed when they sign in from a new device. Pocket ID 2.19.0 replaced it with email_login_notification_mode (true became \"browserRecognition\", false \"disabled\").", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, removedIn: "2.19.0", replacedBy: "email_login_notification_mode"},
-	{attribute: "email_login_notification_mode", key: "emailLoginNotificationMode", about: "When users are e-mailed about a sign-in: never (\"disabled\"), on every sign-in (\"always\"), on every sign-in from a new IP address or user agent (\"ipAndUserAgent\"), or when the browser is not recognized (\"browserRecognition\").", format: `"disabled", "always", "ipAndUserAgent" or "browserRecognition"`, rule: appConfigOneOf("disabled", "always", "ipAndUserAgent", "browserRecognition"), defaultValue: "disabled", required: true, minVersion: "2.19.0"},
-	{attribute: "email_api_key_expiration_enabled", key: "emailApiKeyExpirationEnabled", about: "Whether users are e-mailed before an API key expires.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true},
+	{attribute: "email_login_notification_mode", key: "emailLoginNotificationMode", about: "When users are e-mailed about a sign-in: never (\"disabled\"), on every sign-in (\"always\"), on every sign-in from a new IP address or user agent (\"ipAndUserAgent\"), or when the browser is not recognized (\"browserRecognition\").", format: `"disabled", "always", "ipAndUserAgent" or "browserRecognition"`, rule: appConfigOneOf("disabled", "always", "ipAndUserAgent", "browserRecognition"), defaultValue: "disabled", required: true, minVersion: "2.19.0", removedIn: "3.0.0", removedNote: "in Pocket ID 3 each user chooses under My account, Preferences (the upgrade carries the instance's choice over)"},
+	{attribute: "email_api_key_expiration_enabled", key: "emailApiKeyExpirationEnabled", about: "Whether users are e-mailed before an API key expires.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, removedIn: "3.0.0", removedNote: "in Pocket ID 3 each user chooses under My account, Preferences (the upgrade carries the instance's choice over)"},
 	{attribute: "email_verification_enabled", key: "emailVerificationEnabled", about: "Whether users must verify their e-mail address. Pocket ID 2.19.0 replaced it with email_verification (true became \"optional\", false \"disabled\").", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, removedIn: "2.19.0", replacedBy: "email_verification"},
 	{attribute: "email_verification", key: "emailVerification", about: "Whether users verify their e-mail address: not at all (\"disabled\"), able to (\"optional\"), or only after they have (\"required\"; administrators are exempt, other users who have not verified keep access to their own account only). \"required\" needs require_user_email \"true\", emails_verified \"false\", and smtp_host and smtp_from set; the provider refuses it before any change otherwise.", format: `"disabled", "optional" or "required"`, rule: appConfigOneOf("disabled", "optional", "required"), defaultValue: "disabled", required: true, minVersion: "2.19.0"},
 
@@ -456,7 +481,17 @@ var appConfigSettings = []appConfigSetting{
 	{attribute: "ldap_admin_group_name", key: "ldapAdminGroupName", about: "The LDAP group whose members are Pocket ID administrators."},
 	{attribute: "ldap_soft_delete_users", key: "ldapSoftDeleteUsers", about: "Whether users removed from LDAP are disabled instead of deleted.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "true", required: true},
 
-	{attribute: "auto_create_oidc_client_secret", key: appConfigAutoCreateKey, about: "Whether Pocket ID creates a client secret of its own when a confidential OIDC client is created.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "true", required: true, minVersion: "2.17.0"},
+	{attribute: "auto_create_oidc_client_secret", key: appConfigAutoCreateKey, about: "Whether Pocket ID creates a client secret of its own when a confidential OIDC client is created.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "true", required: true, minVersion: "2.17.0", removedIn: "3.0.0", replacedBy: "auto_create_client_secret"},
+	{attribute: "auto_create_client_secret", key: appConfigAutoCreateKeyV3, about: "Whether Pocket ID creates a client secret of its own when a confidential client is created.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "true", required: true, minVersion: "3.0.0"},
+
+	{attribute: "smtp_enabled", key: "smtpEnabled", about: "Whether Pocket ID sends e-mail at all. \"true\" needs smtp_host and smtp_from set; e-mail verification and e-mailed login codes need it.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, minVersion: "3.0.0"},
+	{attribute: "email_login_codes", key: "emailLoginCodes", about: "Whether users can ask for a login code by e-mail on the sign-in page: never (\"disabled\"), every user (\"enabled\") or users who turned it on in their preferences (\"optIn\"). Anything but \"disabled\" needs smtp_enabled \"true\".", format: `"disabled", "enabled" or "optIn"`, rule: appConfigOneOf("disabled", "enabled", "optIn"), defaultValue: "disabled", required: true, minVersion: "3.0.0"},
+	{attribute: "email_login_codes_for_admins", key: "emailLoginCodesForAdmins", about: "Whether administrators can ask for a login code by e-mail too.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, minVersion: "3.0.0"},
+	{attribute: "device_login_enabled", key: "deviceLoginEnabled", about: "Whether clients may use the device authorization flow (sign-in with a code on another device); each client can also turn it off for itself (device_code_enabled of pocketid_client).", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "true", required: true, minVersion: "3.0.0"},
+	{attribute: "webauthn_attestation", key: "webauthnAttestation", about: "Which passkey attestation a new passkey must have: none (\"none\"), a verified one (\"verified\"), or a FIDO certification level (\"l1\", \"l2\", \"l3\").", format: `"none", "verified", "l1", "l2" or "l3"`, rule: appConfigOneOf("none", "verified", "l1", "l2", "l3"), defaultValue: "none", required: true, minVersion: "3.0.0"},
+	{attribute: "ldap_allow_profile_picture_override", key: "ldapAllowProfilePictureOverride", about: "Whether users synchronized from LDAP may replace the profile picture LDAP gives them.", format: appConfigBooleanFormat, rule: appConfigBoolean, defaultValue: "false", required: true, minVersion: "3.0.0"},
+	{attribute: "ldap_attribute_user_language", key: "ldapAttributeUserLanguage", about: "The LDAP attribute holding a user's preferred language.", defaultValue: "preferredLanguage", minVersion: "3.0.0"},
+	{attribute: "enabled_features", key: "enabledFeatures", about: "The optional features shown in the admin UI (Administration, Configuration, Features), such as LDAP sync or API keys. The API works whether a feature is shown or not.", format: `a JSON array of feature IDs, such as ["apiKeys"]; "[]" for none`, rule: appConfigJSONStringArray, minVersion: "3.0.0"},
 }
 
 // description is the attribute's documentation: what it does, the accepted
@@ -479,7 +514,7 @@ func (s appConfigSetting) description() string {
 		fmt.Fprintf(&b, " Requires Pocket ID %s or later: on an older server this attribute is null and setting it is refused at plan time.", s.minVersion)
 	}
 	if s.removedIn != "" {
-		fmt.Fprintf(&b, " Only for Pocket ID before %s: on %s or later this attribute is null and setting it is refused at plan time; use %s.", s.removedIn, s.removedIn, s.replacedBy)
+		fmt.Fprintf(&b, " Only for Pocket ID before %s: on %s or later this attribute is null and setting it is refused at plan time; %s.", s.removedIn, s.removedIn, s.instead())
 	}
 	b.WriteString(" When omitted, the server's current value is kept.")
 	return b.String()

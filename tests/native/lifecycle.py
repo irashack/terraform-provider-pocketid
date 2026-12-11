@@ -46,7 +46,7 @@ MULTI_SECRET = at_least("2.14.0")
 
 def check_secret(secret):
     if MULTI_SECRET:
-        code, metadata = api("/api/oidc/clients/"+cid+"/secrets")
+        code, metadata = api("/api/admin/clients/"+cid+"/secrets")
         assert code == 200 and len(metadata) == 1, "expected one secret"
         values={"grant_type":"client_credentials","client_id":cid,"client_secret":secret}
         code, token = api("/api/oidc/token",urllib.parse.urlencode(values).encode(),{"Content-Type":"application/x-www-form-urlencoded"})
@@ -157,6 +157,6 @@ terraform {
     run("plan","-detailed-exitcode","-input=false")
     check_secret(secret)
     run("destroy","-auto-approve","-input=false")
-    assert api("/api/oidc/clients/"+cid)[0]==404,"delete did not remove fixture"
+    assert api("/api/admin/clients/"+cid)[0]==404,"delete did not remove fixture"
     if tool == "tofu": assert_encrypted()
     print("PASS native "+tool+" Pocket ID "+version+": install/create/refresh/update/import/empty-plan/delete" + ("/single-secret/authentication" if MULTI_SECRET else "") + ("/encrypted-state-and-plan" if tool=="tofu" else "") + ("/provider-address-migration" if migration else ""))

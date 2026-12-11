@@ -10,10 +10,10 @@ import (
 
 const (
 	heldSecretID   = "00000000-0000-4000-8000-000000000000"
-	heldDelete     = "DELETE /api/oidc/clients/c1/secrets/" + heldSecretID
-	listSecrets    = "GET /api/oidc/clients/c1/secrets"
-	clientWrite    = "PUT /api/oidc/clients/c1"
-	generateSecret = "POST /api/oidc/clients/c1/secrets"
+	heldDelete     = "DELETE /api/admin/clients/c1/secrets/" + heldSecretID
+	listSecrets    = "GET /api/admin/clients/c1/secrets"
+	clientWrite    = "PUT /api/admin/clients/c1"
+	generateSecret = "POST /api/admin/clients/c1/secrets"
 )
 
 // revokeUnconfirmed makes the managed confidential client public (or turns

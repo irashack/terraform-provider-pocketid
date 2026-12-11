@@ -134,7 +134,7 @@ func (f *apiTestPocketID) serve(rw http.ResponseWriter, r *http.Request) {
 	recorder := &apiTestRecorder{ResponseWriter: rw}
 	var w http.ResponseWriter = recorder
 	w.Header().Set("Content-Type", "application/json")
-	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/"), "/")
+	parts := strings.Split(strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/api/"), "admin/"), "/")
 	route := r.Method + " " + parts[0]
 	var api *client.API
 	if parts[0] == "apis" && len(parts) >= 2 {
@@ -705,7 +705,7 @@ func TestAPIResourceUpdate_AddressesTheServersSpellingOfTheID(t *testing.T) {
 	plan.Name = types.StringValue("Renamed")
 	resp, state := apiTestUpdate(t, c, prior, plan)
 	require.False(t, resp.Diagnostics.HasError(), apiTestUpdateDiag(resp))
-	assert.Equal(t, []string{"PUT /api/apis/" + lower}, writes)
+	assert.Equal(t, []string{"PUT /api/admin/apis/" + lower}, writes)
 	assert.Equal(t, lower, state.ID.ValueString())
 
 	ctx := context.Background()
@@ -730,7 +730,7 @@ func TestAPIResourceRead_ConfirmedAbsence(t *testing.T) {
 		"api not found":    {404, apiTestNotFound, true},
 		"bare 404":         {404, ``, false},
 		"missing endpoint": {404, `{"error":"API endpoint not found"}`, false},
-		"client not found": {404, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`, false},
+		"client not found": {404, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`, false},
 		"forbidden":        {403, ``, false},
 	} {
 		t.Run(name, func(t *testing.T) {

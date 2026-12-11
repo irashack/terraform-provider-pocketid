@@ -76,7 +76,9 @@ output "existing_client_secret_expiries" {
 - `backchannel_logout_url` (String) The OpenID Connect Back-Channel Logout URL of the client; null when it has none or the server predates Pocket ID 2.17.0.
 - `callback_urls` (List of String) List of allowed callback URLs for the OIDC client.
 - `client_type` (String) How the client was registered: `standard`, or `cimd` for a client registered from a Client ID Metadata Document (Pocket ID 2.14.0 and later).
-- `description` (String) The client's description; empty when it has none.
+- `description` (String) Always empty: Pocket ID 3 removed client descriptions (see `notes`).
+- `device_code_enabled` (Boolean) Whether the client may use the device authorization flow.
+- `disabled` (Boolean) Whether the client is disabled, so that Pocket ID refuses every sign-in to it.
 - `federated_identities` (Attributes List) Federated identities (workload identity federation) allowed to authenticate as this client. (see [below for nested schema](#nestedatt--federated_identities))
 - `has_dark_logo` (Boolean) Whether the client has a logo for dark mode.
 - `has_logo` (Boolean) Whether the client has a logo configured.
@@ -85,6 +87,7 @@ output "existing_client_secret_expiries" {
 - `launch_url` (String) The URL the Pocket ID dashboard opens for this client; null when it has none.
 - `logout_callback_urls` (List of String) List of allowed logout callback URLs for the OIDC client; null when it has none.
 - `name` (String) The display name of the OIDC client.
+- `notes` (String) An administrator's notes about the client; empty when it has none.
 - `pkce_enabled` (Boolean) Whether PKCE is enabled for this client.
 - `pkce_supported` (Boolean) Whether Pocket ID saw this client use PKCE although PKCE is not enabled for it.
 - `refresh_token_duration_minutes` (Number) Lifetime of the client's refresh tokens in minutes.
@@ -92,6 +95,7 @@ output "existing_client_secret_expiries" {
 - `requires_reauthentication` (Boolean) Whether this client requires reauthentication on each authorization.
 - `secrets` (Attributes List) The client's secrets (Pocket ID 2.14.0 and later), without their values, which Pocket ID returns only when a secret is created. (see [below for nested schema](#nestedatt--secrets))
 - `skip_consent` (Boolean) Whether users are not asked to consent before signing in to this client.
+- `token_signing_alg` (String) The algorithm that signs the client's tokens; empty for the instance's default signing key.
 
 <a id="nestedatt--federated_identities"></a>
 ### Nested Schema for `federated_identities`

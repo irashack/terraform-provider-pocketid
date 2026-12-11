@@ -43,17 +43,7 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - pocketid: '2.14.0'
-            pr_target: test-acc
-          - pocketid: '2.15.0'
-            pr_target: test-acc
-          - pocketid: '2.16.0'
-            pr_target: test-acc
-          - pocketid: '2.17.0'
-            pr_target: test-acc
-          - pocketid: '2.18.0'
-            pr_target: test-acc-provider
-          - pocketid: '2.19.3'
+          - pocketid: '3.0.0'
             pr_target: test-acc-provider
     steps:
       - name: Check out

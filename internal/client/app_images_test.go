@@ -58,12 +58,12 @@ func TestApplicationImageRoutes(t *testing.T) {
 		extension        string
 		contentType      string
 	}{
-		{client.ApplicationImageLogoLight, "/api/application-images/logo?light=true", "/api/application-images/logo?default=false&light=true", "/api/application-images/logo?light=true", "svg", "image/svg+xml"},
-		{client.ApplicationImageLogoDark, "/api/application-images/logo?light=false", "/api/application-images/logo?default=false&light=false", "/api/application-images/logo?light=false", "png", "image/png"},
-		{client.ApplicationImageEmailLogo, "/api/application-images/email", "/api/application-images/email?default=false", "", "jpg", "image/jpeg"},
-		{client.ApplicationImageBackground, "/api/application-images/background", "/api/application-images/background?default=false", "/api/application-images/background", "webp", "image/webp"},
-		{client.ApplicationImageFavicon, "/api/application-images/favicon", "/api/application-images/favicon?default=false", "", "ico", "image/x-icon"},
-		{client.ApplicationImageDefaultProfilePicture, "/api/application-images/default-profile-picture", "/api/application-images/default-profile-picture?default=false", "/api/application-images/default-profile-picture", "jpeg", "image/jpeg"},
+		{client.ApplicationImageLogoLight, "/api/admin/application-assets/logo?light=true", "/api/application-assets/logo?default=false&light=true", "/api/admin/application-assets/logo?light=true", "svg", "image/svg+xml"},
+		{client.ApplicationImageLogoDark, "/api/admin/application-assets/logo?light=false", "/api/application-assets/logo?default=false&light=false", "/api/admin/application-assets/logo?light=false", "png", "image/png"},
+		{client.ApplicationImageEmailLogo, "/api/admin/application-assets/email", "/api/application-assets/email?default=false", "", "jpg", "image/jpeg"},
+		{client.ApplicationImageBackground, "/api/admin/application-assets/background", "/api/application-assets/background?default=false", "/api/admin/application-assets/background", "webp", "image/webp"},
+		{client.ApplicationImageFavicon, "/api/admin/application-assets/favicon", "/api/application-assets/favicon?default=false", "", "ico", "image/x-icon"},
+		{client.ApplicationImageDefaultProfilePicture, "/api/admin/application-assets/default-profile-picture", "/api/admin/application-assets/default-profile-picture?default=false", "/api/admin/application-assets/default-profile-picture", "jpeg", "image/jpeg"},
 	} {
 		t.Run(string(tc.image), func(t *testing.T) {
 			require.NoError(t, c.UploadApplicationImage(ctx, tc.image, tc.extension, []byte("content")))

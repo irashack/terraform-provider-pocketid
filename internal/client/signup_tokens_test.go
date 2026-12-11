@@ -32,7 +32,7 @@ func TestClient_CreateSignupToken(t *testing.T) {
 	var body map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "POST", r.Method)
-		assert.Equal(t, "/api/signup-tokens", r.URL.Path)
+		assert.Equal(t, "/api/admin/signup-tokens", r.URL.Path)
 		body = map[string]any{}
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 		w.Header().Set("Content-Type", "application/json")
@@ -130,7 +130,7 @@ func TestClient_ListSignupTokensReadsEveryPage(t *testing.T) {
 	var pages []int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "GET", r.Method)
-		assert.Equal(t, "/api/signup-tokens", r.URL.Path)
+		assert.Equal(t, "/api/admin/signup-tokens", r.URL.Path)
 		page, _ := strconv.Atoi(r.URL.Query().Get("pagination[page]"))
 		limit, _ := strconv.Atoi(r.URL.Query().Get("pagination[limit]"))
 		assert.Equal(t, 100, limit)
@@ -161,7 +161,7 @@ func TestClient_DeleteSignupToken(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		assert.Equal(t, "DELETE", r.Method)
-		assert.Equal(t, "/api/signup-tokens/"+signupTokenTestID, r.URL.Path)
+		assert.Equal(t, "/api/admin/signup-tokens/"+signupTokenTestID, r.URL.Path)
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer server.Close()

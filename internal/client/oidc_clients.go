@@ -38,6 +38,9 @@ type OIDCClient struct {
 	// Settings the provider does not expose as attributes. They are read so
 	// that an update can send them back unchanged; the update endpoint
 	// replaces the client in full and resets anything omitted.
+	//
+	// Description is what Pocket ID 2 reported; Pocket ID 3 removed client
+	// descriptions (notes took their place), so it is always empty there.
 	Description                 string  `json:"description"`
 	SkipConsent                 bool    `json:"skipConsent"`
 	AccessTokenDurationMinutes  int64   `json:"accessTokenDurationMinutes,omitempty"`
@@ -45,6 +48,19 @@ type OIDCClient struct {
 	HasDarkLogo                 bool    `json:"hasDarkLogo,omitempty"`
 	LogoURL                     *string `json:"logoUrl,omitempty"`
 	DarkLogoURL                 *string `json:"darkLogoUrl,omitempty"`
+	// ClaimMappingPolicyID (Pocket ID 3) selects the claim mapping policy;
+	// empty for the default.
+	ClaimMappingPolicyID string `json:"claimMappingPolicyId"`
+
+	// Pocket ID 3 settings. Notes are an administrator's free text, Disabled
+	// refuses every sign-in to the client, DeviceCodeEnabled allows the
+	// device authorization flow for it (true unless turned off), and
+	// TokenSigningAlg names the algorithm that signs its tokens (empty for
+	// the instance's default key).
+	Notes             string `json:"notes"`
+	Disabled          bool   `json:"disabled"`
+	DeviceCodeEnabled *bool  `json:"deviceCodeEnabled,omitempty"`
+	TokenSigningAlg   string `json:"tokenSigningAlg"`
 
 	// CreatedSecret is present only in a create response from Pocket ID
 	// 2.17.0+, when the server generated a secret for a new confidential
@@ -109,7 +125,6 @@ type OIDCClientCreateRequest struct {
 
 	// Carried through from the current server state on update. See the
 	// matching fields on OIDCClient.
-	Description                 string  `json:"description"`
 	SkipConsent                 bool    `json:"skipConsent"`
 	AccessTokenDurationMinutes  int64   `json:"accessTokenDurationMinutes,omitempty"`
 	RefreshTokenDurationMinutes int64   `json:"refreshTokenDurationMinutes,omitempty"`
@@ -117,6 +132,15 @@ type OIDCClientCreateRequest struct {
 	HasDarkLogo                 bool    `json:"hasDarkLogo,omitempty"`
 	LogoURL                     *string `json:"logoUrl,omitempty"`
 	DarkLogoURL                 *string `json:"darkLogoUrl,omitempty"`
+	ClaimMappingPolicyID        string  `json:"claimMappingPolicyId"`
+
+	// Pocket ID 3 settings (see OIDCClient). The update replaces the client
+	// in full, so each is sent: a nil DeviceCodeEnabled keeps the server's
+	// value, an empty TokenSigningAlg selects the default key.
+	Notes             string `json:"notes"`
+	Disabled          bool   `json:"disabled"`
+	DeviceCodeEnabled *bool  `json:"deviceCodeEnabled,omitempty"`
+	TokenSigningAlg   string `json:"tokenSigningAlg"`
 }
 
 // UpdateAllowedUserGroupsRequest represents a request to update allowed user groups for a client
@@ -131,7 +155,7 @@ func (c *Client) CreateClient(ctx context.Context, createReq *OIDCClientCreateRe
 			return nil, err
 		}
 	}
-	body, err := c.doRequest(ctx, "POST", "/api/oidc/clients", createReq)
+	body, err := c.doRequest(ctx, "POST", "/api/admin/clients", createReq)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +202,7 @@ func (c *Client) GetClient(ctx context.Context, clientID string) (*OIDCClient, e
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/oidc/clients/"+id, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/clients/"+id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +226,7 @@ func (c *Client) GetClient(ctx context.Context, clientID string) (*OIDCClient, e
 var ErrIncompleteClient = errors.New("the OIDC client response does not list the client's allowed user groups")
 
 // decodeClientResponse decodes a single client (the answer to a GET or a PUT
-// of /api/oidc/clients/{id}) with decode, and requires the allowedUserGroups
+// of /api/admin/clients/{id}) with decode, and requires the allowedUserGroups
 // field (see ErrIncompleteClient).
 func decodeClientResponse(body []byte, decode func([]byte, any) error) (*OIDCClient, error) {
 	var result OIDCClient
@@ -225,7 +249,7 @@ func (c *Client) UpdateClient(ctx context.Context, clientID string, updateReq *O
 	if err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "PUT", "/api/oidc/clients/"+id, updateReq)
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/clients/"+id, updateReq)
 	if err != nil {
 		return nil, err
 	}
@@ -250,14 +274,14 @@ func (c *Client) DeleteClient(ctx context.Context, clientID string) error {
 	if err != nil {
 		return err
 	}
-	_, err = c.doRequest(ctx, "DELETE", "/api/oidc/clients/"+id, nil)
+	_, err = c.doRequest(ctx, "DELETE", "/api/admin/clients/"+id, nil)
 	return err
 }
 
 // ListClients returns every OIDC client, following all pages of
-// GET /api/oidc/clients (see listAll).
+// GET /api/admin/clients (see listAll).
 func (c *Client) ListClients(ctx context.Context) ([]OIDCClient, error) {
-	clients, err := listAll(ctx, c, "OIDC clients", "/api/oidc/clients", nil, func(client OIDCClient) string { return client.ID })
+	clients, err := listAll(ctx, c, "OIDC clients", "/api/admin/clients", nil, func(client OIDCClient) string { return client.ID })
 	if err != nil {
 		return nil, err
 	}
@@ -292,10 +316,10 @@ func (c *Client) UpdateClientAllowedUserGroups(ctx context.Context, clientID str
 	if err != nil {
 		return nil, err
 	}
-	if _, err := c.doRequest(ctx, "PUT", "/api/oidc/clients/"+id+"/allowed-user-groups", req); err != nil {
+	if _, err := c.doRequest(ctx, "PUT", "/api/admin/clients/"+id+"/allowed-user-groups", req); err != nil {
 		return nil, err
 	}
-	body, err := c.doRequest(ctx, "GET", "/api/oidc/clients/"+id, nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/clients/"+id, nil)
 	if err != nil {
 		return nil, fmt.Errorf("allowed user groups of client %s: %w: %w", clientID, ErrResultUnread, err)
 	}

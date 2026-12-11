@@ -241,8 +241,8 @@ func TestApplicationImageUploadRecordsServedImage(t *testing.T) {
 	assert.Equal(t, appImageSHA256Hex([]byte(appImageSVG)), plan.SHA256.ValueString())
 	assert.Equal(t, "logo_dark", plan.ID.ValueString())
 	require.Len(t, server.requests, 2)
-	assert.Equal(t, "PUT /api/application-images/logo?light=false", server.requests[0])
-	assert.True(t, strings.HasPrefix(server.requests[1], "GET /api/application-images/logo?default=false&light=false&nocache="), server.requests[1])
+	assert.Equal(t, "PUT /api/admin/application-assets/logo?light=false", server.requests[0])
+	assert.True(t, strings.HasPrefix(server.requests[1], "GET /api/application-assets/logo?default=false&light=false&nocache="), server.requests[1])
 
 	// A file changed since the plan is not uploaded.
 	server.requests = nil
@@ -320,7 +320,7 @@ func TestApplicationImageDelete(t *testing.T) {
 	server := &appImageFakeServer{served: []byte("x")}
 	diags := del(t, server, "default_profile_picture")
 	assert.False(t, diags.HasError())
-	assert.Equal(t, []string{"DELETE /api/application-images/default-profile-picture"}, server.requests)
+	assert.Equal(t, []string{"DELETE /api/admin/application-assets/default-profile-picture"}, server.requests)
 
 	server = &appImageFakeServer{}
 	assert.False(t, del(t, server, "logo_light").HasError(), "an image that is already gone is deleted")

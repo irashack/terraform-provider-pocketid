@@ -12,7 +12,7 @@ import (
 
 // ApplicationConfig represents the writable application configuration of a
 // Pocket-ID instance. Every value is stored as a string by the API. The JSON
-// tags match the keys returned by GET /api/application-configuration/all and
+// tags match the keys returned by GET /api/admin/application-configuration and
 // the body expected by PUT /api/application-configuration.
 type ApplicationConfig struct {
 	// General
@@ -20,12 +20,10 @@ type ApplicationConfig struct {
 	SessionDuration           string `json:"sessionDuration"`
 	HomePageURL               string `json:"homePageUrl"`
 	EmailsVerified            string `json:"emailsVerified"`
-	DisableAnimations         string `json:"disableAnimations"`
 	AllowOwnAccountEdit       string `json:"allowOwnAccountEdit"`
 	AllowUserSignups          string `json:"allowUserSignups"`
 	SignupDefaultUserGroupIDs string `json:"signupDefaultUserGroupIDs"`
 	SignupDefaultCustomClaims string `json:"signupDefaultCustomClaims"`
-	AccentColor               string `json:"accentColor"`
 	RequireUserEmail          string `json:"requireUserEmail"`
 
 	WebauthnUserVerification        string `json:"webauthnUserVerification"`
@@ -41,10 +39,6 @@ type ApplicationConfig struct {
 	SmtpPassword       string `json:"smtpPassword"`
 	SmtpTls            string `json:"smtpTls"`
 	SmtpSkipCertVerify string `json:"smtpSkipCertVerify"`
-
-	EmailOneTimeAccessAsAdminEnabled           string `json:"emailOneTimeAccessAsAdminEnabled"`
-	EmailOneTimeAccessAsUnauthenticatedEnabled string `json:"emailOneTimeAccessAsUnauthenticatedEnabled"`
-	EmailApiKeyExpirationEnabled               string `json:"emailApiKeyExpirationEnabled"`
 
 	// LDAP
 	LdapEnabled                        string `json:"ldapEnabled"`
@@ -82,13 +76,35 @@ type ApplicationConfig struct {
 	EmailVerificationEnabled      *string `json:"emailVerificationEnabled,omitempty"`
 	EmailVerification             *string `json:"emailVerification,omitempty"`
 
+	// Pocket ID 2 settings that Pocket ID 3 removed: the UI's accent color
+	// and animations (now its appearance settings), the per-user e-mail
+	// choices (now each user's preferences) and the one-time access e-mail
+	// toggles (now EmailLoginCodes).
+	DisableAnimations                          *string `json:"disableAnimations,omitempty"`
+	AccentColor                                *string `json:"accentColor,omitempty"`
+	EmailOneTimeAccessAsAdminEnabled           *string `json:"emailOneTimeAccessAsAdminEnabled,omitempty"`
+	EmailOneTimeAccessAsUnauthenticatedEnabled *string `json:"emailOneTimeAccessAsUnauthenticatedEnabled,omitempty"`
+	EmailApiKeyExpirationEnabled               *string `json:"emailApiKeyExpirationEnabled,omitempty"`
+
+	// Pocket ID 3 settings.
+	SmtpEnabled                     *string `json:"smtpEnabled,omitempty"`
+	EmailLoginCodes                 *string `json:"emailLoginCodes,omitempty"`
+	EmailLoginCodesForAdmins        *string `json:"emailLoginCodesForAdmins,omitempty"`
+	DeviceLoginEnabled              *string `json:"deviceLoginEnabled,omitempty"`
+	AutoCreateClientSecret          *string `json:"autoCreateClientSecret,omitempty"`
+	WebauthnAttestation             *string `json:"webauthnAttestation,omitempty"`
+	LdapAllowProfilePictureOverride *string `json:"ldapAllowProfilePictureOverride,omitempty"`
+	LdapAttributeUserLanguage       *string `json:"ldapAttributeUserLanguage,omitempty"`
+	EnabledFeatures                 *string `json:"enabledFeatures,omitempty"`
+
 	// Settings below are carried through an update unchanged and are not
 	// exposed as attributes. A pointer is nil when the server did not report
 	// the key, so the update omits it instead of sending a value an older
 	// server never had.
 
-	// AutoCreateOIDCClientSecret (Pocket ID 2.17.0+) makes client creation
-	// return a server-generated secret. Required by 2.17's update validator.
+	// AutoCreateOIDCClientSecret (Pocket ID 2.17.0 to 2.19) makes client
+	// creation return a server-generated secret; Pocket ID 3 renamed it
+	// AutoCreateClientSecret.
 	AutoCreateOIDCClientSecret *string `json:"autoCreateOidcClientSecret,omitempty"`
 
 	// Additional holds every key the server reported that has no field above,
@@ -109,6 +125,11 @@ type ApplicationConfig struct {
 func (cfg *ApplicationConfig) Reported(key string) bool {
 	return cfg.reported[key]
 }
+
+// RedactedSecret is what Pocket ID 3 reports for a secret setting (the SMTP
+// and LDAP bind passwords) that is set: it never returns the value. Sent back
+// in an update, it keeps the stored secret.
+const RedactedSecret = "XXXXXXXXXX"
 
 // ErrIncompleteApplicationConfig is returned when a response lists a setting
 // without a value (the value missing or null). Reading it as "" could make an
@@ -219,9 +240,9 @@ func decodeApplicationConfig(body []byte, decode func([]byte, any) error) (*Appl
 }
 
 // GetApplicationConfig retrieves the full application configuration, including
-// private values, from GET /api/application-configuration/all.
+// private values, from GET /api/admin/application-configuration.
 func (c *Client) GetApplicationConfig(ctx context.Context) (*ApplicationConfig, error) {
-	body, err := c.doRequest(ctx, "GET", "/api/application-configuration/all", nil)
+	body, err := c.doRequest(ctx, "GET", "/api/admin/application-configuration", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +287,7 @@ func (c *Client) checkAppConfigGroupIDs(cfg *ApplicationConfig) error {
 // body: a key that is missing, or an empty string, resets that setting to its
 // default.
 func (c *Client) UpdateApplicationConfig(ctx context.Context, cfg *ApplicationConfig) (*ApplicationConfig, error) {
-	body, err := c.doRequest(ctx, "PUT", "/api/application-configuration", appConfigRequest{cfg: cfg})
+	body, err := c.doRequest(ctx, "PUT", "/api/admin/application-configuration", appConfigRequest{cfg: cfg})
 	if err != nil {
 		return nil, err
 	}
@@ -290,6 +311,6 @@ func (c *Client) UpdateApplicationConfig(ctx context.Context, cfg *ApplicationCo
 // SyncLdap triggers an LDAP synchronization. It returns an error if LDAP is not
 // enabled or the sync fails.
 func (c *Client) SyncLdap(ctx context.Context) error {
-	_, err := c.doRequest(ctx, "POST", "/api/application-configuration/sync-ldap", nil)
+	_, err := c.doRequest(ctx, "POST", "/api/admin/application-configuration/sync-ldap", nil)
 	return err
 }

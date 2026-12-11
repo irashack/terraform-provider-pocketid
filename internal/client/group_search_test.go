@@ -16,7 +16,7 @@ func TestSearchUserGroups_EveryPageKeepsTheSearchTerm(t *testing.T) {
 	for _, term := range []string{"admins", "team_1", "50%off", "a b"} {
 		t.Run(term, func(t *testing.T) {
 			s := &pagedServer{ids: makeIDs(250)}
-			groups, err := s.start(t, "/api/user-groups").SearchUserGroups(context.Background(), term)
+			groups, err := s.start(t, "/api/admin/user-groups").SearchUserGroups(context.Background(), term)
 			require.NoError(t, err)
 			assert.Equal(t, s.ids, groupIDs(groups), "all three pages are read")
 
@@ -37,7 +37,7 @@ func TestSearchUserGroups_SendsNoSearchForEmptyOrBackslashNames(t *testing.T) {
 	for _, name := range []string{"", `corp\admins`} {
 		t.Run(fmt.Sprintf("%q", name), func(t *testing.T) {
 			s := &pagedServer{ids: makeIDs(130)}
-			groups, err := s.start(t, "/api/user-groups").SearchUserGroups(context.Background(), name)
+			groups, err := s.start(t, "/api/admin/user-groups").SearchUserGroups(context.Background(), name)
 			require.NoError(t, err)
 			assert.Len(t, groups, 130)
 			require.Len(t, s.queries, 2)

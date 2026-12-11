@@ -38,7 +38,7 @@ func TestAccAPI_clientAllowedGroupUpdatesReportResult(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{group.ID}, got, "the unknown ID is dropped")
 
-	status, err := testAccAPI("PUT", "/api/oidc/clients/"+oidcClient.ID+"/allowed-user-groups", map[string]any{"userGroupIds": nil}, nil)
+	status, err := testAccAPI("PUT", "/api/admin/clients/"+oidcClient.ID+"/allowed-user-groups", map[string]any{"userGroupIds": nil}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, 400, status, "null is rejected")
 

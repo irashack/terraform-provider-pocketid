@@ -98,7 +98,7 @@ func usersGroupsFailedCreateServer(t *testing.T, tc usersGroupsFailedCreateCase,
 		case "PUT " + objectPath + "/user-groups":
 			// A user created without groups gets an empty group list
 			// written and verified before its claims are set.
-			_, _ = fmt.Fprint(w, `{"id":"`+strings.TrimPrefix(objectPath, "/api/users/")+`","userGroups":[]}`)
+			_, _ = fmt.Fprint(w, `{"id":"`+strings.TrimPrefix(objectPath, "/api/admin/users/")+`","userGroups":[]}`)
 		case "DELETE " + objectPath:
 			w.WriteHeader(tc.deleteStatus)
 			_, _ = fmt.Fprint(w, tc.deleteBody)
@@ -130,13 +130,13 @@ func usersGroupsCheckFailedCreate(t *testing.T, tc usersGroupsFailedCreateCase, 
 }
 
 func TestUserFailedCreateCleanup(t *testing.T) {
-	userPath := "/api/users/" + failedCreateUserID
+	userPath := "/api/admin/users/" + failedCreateUserID
 	for _, tc := range usersGroupsFailedCreateCases(userNotFoundBody) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := &usersGroupsCancelAfterCreate{Context: context.Background()}
-			c, calls := usersGroupsFailedCreateServer(t, tc, ctx.cancel, "/api/users",
+			c, calls := usersGroupsFailedCreateServer(t, tc, ctx.cancel, "/api/admin/users",
 				`{"id":"`+failedCreateUserID+`","username":"fixture","email":"fixture@example.invalid","firstName":"","lastName":"","displayName":""}`,
-				"/api/custom-claims/user/"+failedCreateUserID, userPath)
+				"/api/admin/custom-claims/user/"+failedCreateUserID, userPath)
 			r := &userResource{client: c}
 			sr := resource.SchemaResponse{}
 			r.Schema(ctx, resource.SchemaRequest{}, &sr)
@@ -170,13 +170,13 @@ func TestUserFailedCreateCleanup(t *testing.T) {
 }
 
 func TestGroupFailedCreateCleanup(t *testing.T) {
-	groupPath := "/api/user-groups/" + failedCreateGroupID
+	groupPath := "/api/admin/user-groups/" + failedCreateGroupID
 	for _, tc := range usersGroupsFailedCreateCases(groupNotFoundBody) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := &usersGroupsCancelAfterCreate{Context: context.Background()}
-			c, calls := usersGroupsFailedCreateServer(t, tc, ctx.cancel, "/api/user-groups",
+			c, calls := usersGroupsFailedCreateServer(t, tc, ctx.cancel, "/api/admin/user-groups",
 				`{"id":"`+failedCreateGroupID+`","name":"fixture","friendlyName":"Fixture"}`,
-				"/api/custom-claims/user-group/"+failedCreateGroupID, groupPath)
+				"/api/admin/custom-claims/user-group/"+failedCreateGroupID, groupPath)
 			r := &groupResource{client: c}
 			sr := resource.SchemaResponse{}
 			r.Schema(ctx, resource.SchemaRequest{}, &sr)
@@ -211,16 +211,16 @@ func TestGroupFailedCreateCleanup(t *testing.T) {
 // the group is rolled back, or kept by its ID alone when the rollback cannot
 // be confirmed.
 func TestGroupCreateRollsBackAnAnswerCarryingTheKey(t *testing.T) {
-	groupPath := "/api/user-groups/" + failedCreateGroupID
+	groupPath := "/api/admin/user-groups/" + failedCreateGroupID
 	for _, tc := range []usersGroupsFailedCreateCase{
 		{name: "rolled_back", stepStatus: 400, deleteStatus: 204, title: "creation rolled back"},
 		{name: "cleanup_failed", stepStatus: 400, deleteStatus: 403, readStatus: 200, readBody: "{}", retained: true, title: "cleanup failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			c, calls := usersGroupsFailedCreateServer(t, tc, func() {}, "/api/user-groups",
+			c, calls := usersGroupsFailedCreateServer(t, tc, func() {}, "/api/admin/user-groups",
 				`{"id":"`+failedCreateGroupID+`","name":"fixture synthetic-token","friendlyName":"Fixture"}`,
-				"/api/custom-claims/user-group/"+failedCreateGroupID, groupPath)
+				"/api/admin/custom-claims/user-group/"+failedCreateGroupID, groupPath)
 			r := &groupResource{client: c}
 			sr := resource.SchemaResponse{}
 			r.Schema(ctx, resource.SchemaRequest{}, &sr)

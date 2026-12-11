@@ -20,7 +20,7 @@ type testAccSecretMetadata struct {
 
 func testAccClientSecrets(id string) ([]testAccSecretMetadata, error) {
 	var secrets []testAccSecretMetadata
-	status, err := testAccAPI("GET", "/api/oidc/clients/"+id+"/secrets", nil, &secrets)
+	status, err := testAccAPI("GET", "/api/admin/clients/"+id+"/secrets", nil, &secrets)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,7 @@ func TestAccResourceClient_onlyProviderSecretAfterCreate(t *testing.T) {
 				ID string `json:"id"`
 			} `json:"createdSecret"`
 		}
-		status, err := testAccAPI("POST", "/api/oidc/clients", map[string]any{
+		status, err := testAccAPI("POST", "/api/admin/clients", map[string]any{
 			"name": "auto-secret-oracle", "callbackURLs": []string{"https://example.invalid/callback"},
 		}, &created)
 		if err != nil || status != http.StatusCreated {
@@ -53,7 +53,7 @@ func TestAccResourceClient_onlyProviderSecretAfterCreate(t *testing.T) {
 		if created.CreatedSecret == nil || created.CreatedSecret.ID == "" {
 			t.Fatalf("Pocket ID did not create a secret for a confidential client; the fixture default changed")
 		}
-		if status, err := testAccAPI("DELETE", "/api/oidc/clients/"+created.ID, nil, nil); err != nil || status != http.StatusNoContent {
+		if status, err := testAccAPI("DELETE", "/api/admin/clients/"+created.ID, nil, nil); err != nil || status != http.StatusNoContent {
 			t.Fatalf("removing the direct client failed: HTTP %d %v", status, err)
 		}
 	}

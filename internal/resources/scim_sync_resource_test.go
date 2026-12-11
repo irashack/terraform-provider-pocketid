@@ -90,7 +90,7 @@ func TestScimSyncResource_CreateRunsOneSyncAndRecordsIt(t *testing.T) {
 	mutations := fake.mutations()
 	require.Len(t, mutations, 1)
 	assert.Equal(t, http.MethodPost, mutations[0].Method)
-	assert.Equal(t, "/api/scim/service-provider/"+scimTestProviderID+"/sync", mutations[0].Path)
+	assert.Equal(t, "/api/admin/scim/service-provider/"+scimTestProviderID+"/sync", mutations[0].Path)
 
 	assert.Equal(t, types.StringValue(scimTestProviderID), scimStateString(t, resp.State, "id"))
 	syncedAt, err := time.Parse(time.RFC3339, scimStateString(t, resp.State, "synced_at").ValueString())

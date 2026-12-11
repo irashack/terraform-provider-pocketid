@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -52,12 +53,24 @@ func usernameValidators() []validator.String {
 }
 
 // reservedClaimKeys are the claim names Pocket ID refuses for custom claims
-// (service.isReservedClaim, 2.14.0 to 2.17.0; "type" is TokenTypeClaim). The
-// comparison is case-sensitive, as on the server.
+// (customclaims.isReservedClaim and common.protocolClaims, Pocket ID 3). The
+// server compares them ignoring case; see isReservedClaimKey.
 var reservedClaimKeys = []string{
 	"given_name", "family_name", "name", "email", "email_verified", "preferred_username",
-	"display_name", "groups", "type", "sub", "iss", "aud", "exp", "iat", "auth_time",
-	"nonce", "acr", "amr", "azp", "client_id", "nbf", "jti",
+	"display_name", "picture", "groups", "sub", "iss", "aud", "exp", "iat", "nbf", "jti",
+	"auth_time", "nonce", "acr", "amr", "azp", "at_hash", "c_hash", "rat", "sid", "scope",
+	"scp", "client_id", "type",
+}
+
+// isReservedClaimKey reports whether key is reserved, ignoring case with
+// Unicode folding as Pocket ID does.
+func isReservedClaimKey(key string) bool {
+	for _, reserved := range reservedClaimKeys {
+		if strings.EqualFold(reserved, key) {
+			return true
+		}
+	}
+	return false
 }
 
 // customClaimsValidators apply Pocket ID's rules for custom claims at plan

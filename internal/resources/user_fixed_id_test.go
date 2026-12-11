@@ -91,7 +91,7 @@ func (s *fixedIDServer) start(t *testing.T) *client.Client {
 		switch {
 		case r.URL.Path == "/api/version/current":
 			_, _ = fmt.Fprintf(w, `{"currentVersion":%q}`, s.version)
-		case r.Method == "GET" && r.URL.Path == "/api/users/"+fixedUserID:
+		case r.Method == "GET" && r.URL.Path == "/api/admin/users/"+fixedUserID:
 			s.gets++
 			switch {
 			case s.readStatus != 0:
@@ -102,7 +102,7 @@ func (s *fixedIDServer) start(t *testing.T) *client.Client {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = fmt.Fprint(w, `{"error":"User not found","code":"user_not_found"}`)
 			}
-		case r.Method == "POST" && r.URL.Path == "/api/users":
+		case r.Method == "POST" && r.URL.Path == "/api/admin/users":
 			s.posts++
 			var body map[string]any
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
@@ -124,7 +124,7 @@ func (s *fixedIDServer) start(t *testing.T) *client.Client {
 			_, _ = fmt.Fprint(w, answer)
 		case r.Method == "PUT" && strings.HasSuffix(r.URL.Path, "/user-groups"):
 			s.puts++
-			_, _ = fmt.Fprint(w, user(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/users/"), "/user-groups")))
+			_, _ = fmt.Fprint(w, user(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/admin/users/"), "/user-groups")))
 		case r.Method == "PUT":
 			s.puts++
 			_, _ = fmt.Fprint(w, `[]`)

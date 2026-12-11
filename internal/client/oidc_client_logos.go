@@ -59,12 +59,12 @@ func clientLogoEndpoint(clientID string, light bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("/api/oidc/clients/%s/logo?light=%t", id, light), nil
+	return fmt.Sprintf("/api/admin/clients/%s/logo?light=%t", id, light), nil
 }
 
 // UploadClientLogo sets the light (light = true) or dark logo of an OIDC
 // client from an image file's content, through a multipart upload to
-// POST /api/oidc/clients/{id}/logo?light=... . extension names the image
+// POST /api/admin/clients/{id}/logo?light=... . extension names the image
 // type (see ClientLogoMediaType). Pocket ID strips metadata from JPEG, PNG
 // and WebP images before storing them, so the stored image is not
 // byte-for-byte the uploaded one.
@@ -93,7 +93,7 @@ func (c *Client) UploadClientLogo(ctx context.Context, clientID string, light bo
 
 // GetClientLogo returns the image Pocket ID serves now as the light
 // (light = true) or dark logo of an OIDC client, from
-// GET /api/oidc/clients/{id}/logo?light=... . Without a light logo it answers
+// GET /api/clients/{id}/logo?light=... . Without a light logo it answers
 // ResourceImage's not-found error. Asked for the dark logo of a client that
 // has none, it serves the light logo instead, so check
 // OIDCClient.HasDarkLogo before relying on what it returns.
@@ -113,7 +113,7 @@ func (c *Client) GetClientLogo(ctx context.Context, clientID string, light bool)
 	}
 	query := url.Values{}
 	query.Set("light", strconv.FormatBool(light))
-	body, _, err := c.getBinaryUncached(ctx, "/api/oidc/clients/"+id+"/logo", query, 0)
+	body, _, err := c.getBinaryUncached(ctx, "/api/clients/"+id+"/logo", query, 0)
 	return body, err
 }
 

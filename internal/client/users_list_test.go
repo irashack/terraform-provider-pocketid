@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,7 +15,7 @@ import (
 	"github.com/irashack/terraform-provider-pocketid/internal/client"
 )
 
-// paginatedUsersServer serves GET /api/users honoring pagination[page] and
+// paginatedUsersServer serves GET /api/admin/users honoring pagination[page] and
 // pagination[limit], splitting users into pages of the requested size (or
 // pageSize when the client sends none). It records every request's raw
 // query string so a test can assert what ListAllUsers actually sent.
@@ -24,7 +25,20 @@ func paginatedUsersServer(t *testing.T, users []client.User, pageSize int) (*cli
 	var queries []string
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/users", r.URL.Path)
+		if id, ok := strings.CutPrefix(r.URL.Path, "/api/admin/users/"); ok && r.Method == http.MethodGet {
+			// Pocket ID 3 lists users without their groups, so each listed
+			// user is then read in full.
+			for _, user := range users {
+				if user.ID == id {
+					w.Header().Set("Content-Type", "application/json")
+					require.NoError(t, json.NewEncoder(w).Encode(user))
+					return
+				}
+			}
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		require.Equal(t, "/api/admin/users", r.URL.Path)
 		queries = append(queries, r.URL.RawQuery)
 
 		page := 1
@@ -180,7 +194,7 @@ func TestClient_ListAllUsers_PropagatesError(t *testing.T) {
 // was missed.
 func TestClient_ListAllUsers_MalformedPaginationIsError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/users", r.URL.Path)
+		require.Equal(t, "/api/admin/users", r.URL.Path)
 		resp := client.PaginatedResponse[client.User]{
 			Data: makeUsers(5),
 			Pagination: client.PaginationInfo{

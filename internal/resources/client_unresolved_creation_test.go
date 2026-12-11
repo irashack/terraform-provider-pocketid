@@ -44,20 +44,20 @@ func (s *unresolvedClientServer) start(t *testing.T) *client.Client {
 		w.Header().Set("Content-Type", "application/json")
 		notFound := func() {
 			w.WriteHeader(http.StatusNotFound)
-			_, _ = fmt.Fprint(w, `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`)
+			_, _ = fmt.Fprint(w, `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`)
 		}
 		switch {
 		case r.URL.Path == "/api/version/current":
 			_, _ = fmt.Fprint(w, `{"currentVersion":"2.17.0"}`)
-		case r.Method == http.MethodGet && r.URL.Path == "/api/oidc/clients/"+unresolvedClientID:
+		case r.Method == http.MethodGet && r.URL.Path == "/api/admin/clients/"+unresolvedClientID:
 			if !s.posted || !s.existsAfter {
 				notFound()
 				return
 			}
 			_, _ = fmt.Fprint(w, `{"id":"`+unresolvedClientID+`","name":"someone else's","callbackURLs":["https://other.invalid/cb"],"pkceEnabled":true,"isPublic":false,"isGroupRestricted":false,"allowedUserGroups":[],"credentials":{"secrets":[]}}`)
-		case r.Method == http.MethodGet && r.URL.Path == "/api/oidc/clients/"+unresolvedClientID+"/secrets":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/admin/clients/"+unresolvedClientID+"/secrets":
 			_, _ = fmt.Fprint(w, `[]`)
-		case r.Method == http.MethodPost && r.URL.Path == "/api/oidc/clients":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/admin/clients":
 			s.posts++
 			s.posted = true
 			w.WriteHeader(s.createStatus)

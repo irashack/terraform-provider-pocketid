@@ -25,7 +25,7 @@ const (
 	// (apperror.NotFound("API"), v2.14.0 to v2.17.0).
 	apiTestNotFoundBody = `{"error":"API not found","code":"not_found","details":{"resource":"API"},"request_id":"r"}`
 	// apiTestClientNotFoundBody is the same error for an OIDC client.
-	apiTestClientNotFoundBody = `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"},"request_id":"r"}`
+	apiTestClientNotFoundBody = `{"error":"Client not found","code":"not_found","details":{"resource":"Client"},"request_id":"r"}`
 )
 
 func apiTestServer(t *testing.T, handler http.HandlerFunc) *client.Client {
@@ -40,7 +40,7 @@ func apiTestServer(t *testing.T, handler http.HandlerFunc) *client.Client {
 func TestClient_CreateAPI(t *testing.T) {
 	c := apiTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "POST", r.Method)
-		assert.Equal(t, "/api/apis", r.URL.Path)
+		assert.Equal(t, "/api/admin/apis", r.URL.Path)
 		body, _ := io.ReadAll(r.Body)
 		assert.JSONEq(t, `{"name":"Inventory","resource":"https://inventory.example"}`, string(body))
 		w.WriteHeader(http.StatusCreated)
@@ -296,7 +296,7 @@ func TestClient_IsOIDCClientPublic(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				assert.Equal(t, "/api/oidc/clients/app", r.URL.Path)
+				assert.Equal(t, "/api/admin/clients/app", r.URL.Path)
 				_, _ = fmt.Fprint(w, tc.body)
 			}))
 			t.Cleanup(server.Close)
@@ -452,7 +452,7 @@ func TestClient_CheckIdentifiers(t *testing.T) {
 
 func TestClient_GetAPI_NotFound(t *testing.T) {
 	c := apiTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/apis/"+apiTestAPIID, r.URL.Path)
+		assert.Equal(t, "/api/admin/apis/"+apiTestAPIID, r.URL.Path)
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = fmt.Fprint(w, apiTestNotFoundBody)
 	})
@@ -503,10 +503,10 @@ func TestClient_APIWritesSendEmptyLists(t *testing.T) {
 	_, err = c.SetAPIClientAccess(ctx, apiTestAPIID, "app", client.APIClientGrant{UserDelegatedAccess: true})
 	require.NoError(t, err)
 	require.Len(t, bodies, 4)
-	assert.Equal(t, "PUT /api/apis/"+apiTestAPIID+`/permissions {"permissions":[]}`, bodies[0])
-	assert.Equal(t, "PUT /api/apis/"+apiTestAPIID+`/permissions {"permissions":[{"key":"read","name":"Read","description":null}]}`, bodies[1])
-	assert.Equal(t, "PUT /api/apis/"+apiTestAPIID+`/cimd-access {"enabled":false,"permissionIds":[]}`, bodies[2])
-	assert.Equal(t, "PUT /api/apis/"+apiTestAPIID+`/clients/app {"userDelegatedAccess":true,"clientAccess":false,"userDelegatedPermissionIds":[],"clientPermissionIds":[]}`, bodies[3])
+	assert.Equal(t, "PUT /api/admin/apis/"+apiTestAPIID+`/permissions {"permissions":[]}`, bodies[0])
+	assert.Equal(t, "PUT /api/admin/apis/"+apiTestAPIID+`/permissions {"permissions":[{"key":"read","name":"Read","description":null}]}`, bodies[1])
+	assert.Equal(t, "PUT /api/admin/apis/"+apiTestAPIID+`/cimd-access {"enabled":false,"permissionIds":[]}`, bodies[2])
+	assert.Equal(t, "PUT /api/admin/apis/"+apiTestAPIID+`/clients/app {"userDelegatedAccess":true,"clientAccess":false,"userDelegatedPermissionIds":[],"clientPermissionIds":[]}`, bodies[3])
 }
 
 // A grant write is a mutation: it is sent once, even when the server answers
@@ -676,7 +676,7 @@ func TestClient_RemoveAPIClientAccess_ConfirmedAbsence(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			c := apiTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 				assert.Equal(t, "DELETE", r.Method)
-				assert.Equal(t, "/api/apis/"+apiTestAPIID+"/clients/app", r.URL.Path)
+				assert.Equal(t, "/api/admin/apis/"+apiTestAPIID+"/clients/app", r.URL.Path)
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = fmt.Fprint(w, tc.body)
 			})
@@ -708,7 +708,7 @@ func TestClient_FindClientAPIGrant(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := apiTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-				assert.Equal(t, "/api/api-access/app/apis", r.URL.Path)
+				assert.Equal(t, "/api/admin/api-access/app/apis", r.URL.Path)
 				_, _ = fmt.Fprint(w, tc.body)
 			})
 			grant, err := c.FindClientAPIGrant(context.Background(), "app", apiTestAPIID)
@@ -735,7 +735,7 @@ func TestClient_FindClientAPIGrant(t *testing.T) {
 // ListAPIs reads every page.
 func TestClient_ListAPIs_AllPages(t *testing.T) {
 	c := apiTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/api/apis", r.URL.Path)
+		assert.Equal(t, "/api/admin/apis", r.URL.Path)
 		assert.Equal(t, "100", r.URL.Query().Get("pagination[limit]"))
 		page := r.URL.Query().Get("pagination[page]")
 		id := "11111111-1111-4111-8111-11111111111" + page

@@ -70,4 +70,5 @@ output "developers_group_details" {
 - `friendly_name` (String) The friendly display name of the group.
 - `ldap_id` (String) The LDAP identifier of the group, if it is synced from LDAP. Null for groups not managed by LDAP.
 - `member_ids` (Set of String) The IDs of the users in the group. Empty when the group has no members.
+- `notes` (String) Notes about the group (Pocket ID 3); empty when there are none.
 - `user_count` (Number) The number of users in the group.

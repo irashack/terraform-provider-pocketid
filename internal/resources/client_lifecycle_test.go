@@ -19,7 +19,7 @@ import (
 
 // clientNotFoundBody is Pocket ID's structured not-found error for an OIDC
 // client (apperror.NotFound("OIDC client"), v2.14.0 to v2.17.0).
-const clientNotFoundBody = `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"},"request_id":"r"}`
+const clientNotFoundBody = `{"error":"Client not found","code":"not_found","details":{"resource":"Client"},"request_id":"r"}`
 
 func TestClientPartialCreation(t *testing.T) {
 	const existing = `{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","allowedUserGroups":[]}`
@@ -50,16 +50,16 @@ func TestClientPartialCreation(t *testing.T) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/version/current":
 					_, _ = fmt.Fprint(w, `{"currentVersion":"2.14.0"}`)
-				case "POST /api/oidc/clients":
+				case "POST /api/admin/clients":
 					_, _ = fmt.Fprint(w, `{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","name":"fixture","callbackURLs":["https://example.invalid/callback"],"pkceEnabled":true}`)
-				case "POST /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
+				case "POST /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
 					posts++
 					w.WriteHeader(tc.secretStatus)
 					_, _ = fmt.Fprint(w, `{"error":"synthetic-secret"}`)
-				case "DELETE /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+				case "DELETE /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 					deletes++
 					w.WriteHeader(tc.deleteStatus)
-				case "GET /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+				case "GET /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 					reads++
 					w.WriteHeader(tc.readStatus)
 					_, _ = fmt.Fprint(w, tc.readBody)
@@ -137,7 +137,7 @@ func TestClientCreateGuards(t *testing.T) {
 						return
 					}
 					_, _ = fmt.Fprint(w, `{"id":"fixed-fixture","allowedUserGroups":[]}`)
-				case req.Method == "POST" && req.URL.Path == "/api/oidc/clients":
+				case req.Method == "POST" && req.URL.Path == "/api/admin/clients":
 					posts++
 					if scenario == "uncertain_fixed_id" {
 						w.WriteHeader(503)
@@ -240,33 +240,33 @@ func TestClientCreateRevokesServerCreatedSecret(t *testing.T) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/version/current":
 					_, _ = fmt.Fprint(w, `{"currentVersion":"2.17.0"}`)
-				case "POST /api/oidc/clients":
+				case "POST /api/admin/clients":
 					body := fmt.Sprintf(created, fmt.Sprintf(`,"isPublic":%t`, tc.public))
 					if tc.createdID == "" {
 						body = strings.Replace(body, `"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",`, "", 1)
 					}
 					w.WriteHeader(http.StatusCreated)
 					_, _ = fmt.Fprint(w, body)
-				case "DELETE /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa":
+				case "DELETE /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa":
 					revokes++
 					order = append(order, "revoke")
 					w.WriteHeader(tc.revokeStatus)
-				case "GET /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
+				case "GET /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
 					w.WriteHeader(tc.listStatus)
 					_, _ = fmt.Fprint(w, tc.listBody)
-				case "POST /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
+				case "POST /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
 					secretPosts++
 					order = append(order, "generate")
 					w.WriteHeader(http.StatusCreated)
 					_, _ = fmt.Fprint(w, `{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","prefix":"synt","secret":"synthetic-managed-secret"}`)
-				case "DELETE /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+				case "DELETE /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 					deletes++
 					if tc.cleanupStatus != 0 {
 						w.WriteHeader(tc.cleanupStatus)
 						return
 					}
 					w.WriteHeader(http.StatusNoContent)
-				case "GET /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+				case "GET /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 					if tc.readStatus != 0 {
 						w.WriteHeader(tc.readStatus)
 						_, _ = fmt.Fprint(w, tc.readBody)
@@ -358,18 +358,18 @@ func TestClientCreateGroupFailureCleanupUnconfirmed(t *testing.T) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/version/current":
 					_, _ = fmt.Fprint(w, `{"currentVersion":"2.16.0"}`)
-				case "POST /api/oidc/clients":
+				case "POST /api/admin/clients":
 					w.WriteHeader(http.StatusCreated)
 					_, _ = fmt.Fprint(w, `{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","name":"fixture","callbackURLs":["https://example.invalid/callback"],"pkceEnabled":true}`)
-				case "POST /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
+				case "POST /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
 					w.WriteHeader(http.StatusCreated)
 					_, _ = fmt.Fprint(w, `{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","prefix":"synt","secret":"synthetic-managed-secret"}`)
-				case "PUT /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/allowed-user-groups":
+				case "PUT /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/allowed-user-groups":
 					w.WriteHeader(http.StatusBadRequest)
-				case "DELETE /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+				case "DELETE /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 					deletes++
 					w.WriteHeader(http.StatusServiceUnavailable)
-				case "GET /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+				case "GET /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 					w.WriteHeader(http.StatusNotFound)
 					_, _ = fmt.Fprint(w, tc.readBody)
 				default:
@@ -419,22 +419,22 @@ func TestClientCreateGroupReadBackRefusedIsUncertain(t *testing.T) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/version/current":
 			_, _ = fmt.Fprint(w, `{"currentVersion":"2.16.0"}`)
-		case "POST /api/oidc/clients":
+		case "POST /api/admin/clients":
 			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, `{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","name":"fixture","callbackURLs":["https://example.invalid/callback"],"pkceEnabled":true}`)
-		case "POST /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
+		case "POST /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/secrets":
 			w.WriteHeader(http.StatusCreated)
 			_, _ = fmt.Fprint(w, `{"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","prefix":"synt","secret":"synthetic-managed-secret"}`)
-		case "PUT /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/allowed-user-groups":
+		case "PUT /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc/allowed-user-groups":
 			_, _ = fmt.Fprint(w, `{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","allowedUserGroups":[]}`)
-		case "GET /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+		case "GET /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 			reads++
 			if reads == 1 {
 				w.WriteHeader(http.StatusForbidden) // the read-back
 				return
 			}
 			_, _ = fmt.Fprint(w, `{"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","allowedUserGroups":[]}`)
-		case "DELETE /api/oidc/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
+		case "DELETE /api/admin/clients/cccccccc-cccc-4ccc-8ccc-cccccccccccc":
 			deletes++
 			w.WriteHeader(http.StatusNoContent)
 		default:

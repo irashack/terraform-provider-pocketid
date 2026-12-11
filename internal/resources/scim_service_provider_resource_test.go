@@ -3,7 +3,6 @@ package resources_test
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -158,7 +157,7 @@ type scimFailure struct {
 
 const (
 	scimNotFoundBody       = `{"error":"SCIM service provider not found","code":"not_found","details":{"resource":"SCIM service provider"}}`
-	scimClientNotFoundBody = `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`
+	scimClientNotFoundBody = `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`
 	scimMissingRouteBody   = `{"error":"API endpoint not found"}`
 )
 
@@ -190,15 +189,16 @@ func (f *scimFake) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	provider := func() {
+		// Pocket ID 3 never returns the token, only whether it holds one.
 		out := map[string]any{
-			"id": f.providerID, "endpoint": f.endpoint, "token": f.token,
+			"id": f.providerID, "endpoint": f.endpoint, "hasToken": f.token != "",
+			"skipCertVerify": false, "disabled": false,
 			"lastSyncedAt": f.synced, "createdAt": "2026-01-01T00:00:00Z",
-			"oidcClient": map[string]any{"id": scimTestClientID, "name": "SCIM client"},
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	}
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == "/api/oidc/clients/"+scimTestClientID+"/scim-service-provider":
+	case r.Method == http.MethodGet && r.URL.Path == "/api/admin/clients/"+scimTestClientID+"/scim-service-provider":
 		if !f.exists {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(scimNotFoundBody))
@@ -209,22 +209,29 @@ func (f *scimFake) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		provider()
-	case r.Method == http.MethodPost && r.URL.Path == "/api/scim/service-provider":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/admin/scim/service-provider":
 		f.exists = true
 		f.endpoint, _ = record.Body["endpoint"].(string)
 		f.token, _ = record.Body["token"].(string)
+		if record.Body["clientId"] != scimTestClientID {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		w.WriteHeader(http.StatusCreated)
 		provider()
-	case r.Method == http.MethodPut && r.URL.Path == "/api/scim/service-provider/"+f.providerID:
+	case r.Method == http.MethodPut && r.URL.Path == "/api/admin/scim/service-provider/"+f.providerID:
 		if !f.exists {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(scimNotFoundBody))
 			return
 		}
 		f.endpoint, _ = record.Body["endpoint"].(string)
-		f.token, _ = record.Body["token"].(string)
+		// An omitted token keeps the stored one; "" removes it.
+		if token, ok := record.Body["token"].(string); ok {
+			f.token = token
+		}
 		provider()
-	case r.Method == http.MethodPost && r.URL.Path == "/api/scim/service-provider/"+f.providerID+"/sync":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/admin/scim/service-provider/"+f.providerID+"/sync":
 		if !f.exists {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(scimNotFoundBody))
@@ -233,7 +240,7 @@ func (f *scimFake) serve(w http.ResponseWriter, r *http.Request) {
 		now := "2026-02-01T00:00:00Z"
 		f.synced = &now
 		w.WriteHeader(http.StatusOK)
-	case r.Method == http.MethodDelete && r.URL.Path == "/api/scim/service-provider/"+f.providerID:
+	case r.Method == http.MethodDelete && r.URL.Path == "/api/admin/scim/service-provider/"+f.providerID:
 		if !f.exists {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(scimNotFoundBody))
@@ -396,9 +403,9 @@ func TestScimServiceProviderResource_DeleteAcceptsOnlyAConfirmedAbsence(t *testi
 	}
 }
 
-// Pocket ID always returns the token field, and "" when none is configured.
-// The state must follow it, without churn for an unconfigured or an empty
-// token.
+// Pocket ID 3 reports only whether it holds a token. The state keeps its own
+// value while one is held, records a token cleared outside Terraform as "",
+// and does not churn for an unconfigured or an empty token.
 func TestScimServiceProviderResource_ReadTracksTheServersToken(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -407,12 +414,11 @@ func TestScimServiceProviderResource_ReadTracksTheServersToken(t *testing.T) {
 		want   types.String
 	}{
 		{"a token cleared outside Terraform shows as drift", "abc", "", types.StringValue("")},
-		{"a token changed outside Terraform shows as drift", "abc", "other", types.StringValue("other")},
+		{"a held token keeps the state's value", "abc", "other", types.StringValue("abc")},
 		{"an unchanged token stays", "abc", "abc", types.StringValue("abc")},
 		{"an unconfigured token with no server token stays null", nil, "", types.StringNull()},
 		{"an explicitly empty token with no server token stays empty", "", "", types.StringValue("")},
-		{"a token set outside Terraform over an unconfigured one shows as drift", nil, "outside", types.StringValue("outside")},
-		{"a token set outside Terraform over an empty one shows as drift", "", "outside", types.StringValue("outside")},
+		{"an imported provider with a token stays null until applied", nil, "outside", types.StringNull()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -507,9 +513,38 @@ func scimUpdate(t *testing.T, r resource.Resource, sch schema.Schema, state, pla
 	return resp
 }
 
-// The PUT replaces the token, so an update that does not send the write-only
-// value again must carry the token Pocket ID already holds.
+// An update that does not send the write-only value again leaves the token
+// out, which keeps the one Pocket ID holds; nothing reads it first.
 func TestScimServiceProviderResource_UpdateWithoutAVersionBumpKeepsTheServersToken(t *testing.T) {
+	fake, c := newScimFake(t)
+	fake.token = "token-held-by-the-server"
+	r := scimResource(t, c)
+	sch := scimSchema(t, r)
+
+	plan := scimWriteOnlyState("1")
+	plan["disabled"] = true
+	config := map[string]any{
+		"client_id": scimTestClientID, "endpoint": "https://scim.example.com/v2",
+		"token_wo": "token-in-the-configuration", "token_wo_version": "1", "disabled": true,
+	}
+	resp := scimUpdate(t, r, sch, scimWriteOnlyState("1"), plan, config)
+	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+	require.Len(t, fake.recorded(), 1, "the update is the only request")
+	mutations := fake.mutations()
+	require.Len(t, mutations, 1)
+	assert.Equal(t, http.MethodPut, mutations[0].Method)
+	assert.Equal(t, "/api/admin/scim/service-provider/"+scimTestProviderID, mutations[0].Path)
+	assert.NotContains(t, mutations[0].Body, "token", "the update must not erase or replace the token")
+	assert.Equal(t, true, mutations[0].Body["disabled"])
+	assert.Equal(t, "token-held-by-the-server", fake.token)
+	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token"), "the state never holds the server's token")
+	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token_wo"))
+}
+
+// Pocket ID 3 asks for the token again when the endpoint changes, so the
+// write-only value is sent then, even with the same version.
+func TestScimServiceProviderResource_UpdateOfTheEndpointSendsTheWriteOnlyToken(t *testing.T) {
 	fake, c := newScimFake(t)
 	fake.token = "token-held-by-the-server"
 	r := scimResource(t, c)
@@ -523,15 +558,10 @@ func TestScimServiceProviderResource_UpdateWithoutAVersionBumpKeepsTheServersTok
 	}
 	resp := scimUpdate(t, r, sch, scimWriteOnlyState("1"), plan, config)
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-
 	mutations := fake.mutations()
 	require.Len(t, mutations, 1)
-	assert.Equal(t, http.MethodPut, mutations[0].Method)
-	assert.Equal(t, "token-held-by-the-server", mutations[0].Body["token"], "the update must not erase or replace the token")
-	assert.Equal(t, "https://scim.example.com/v3", mutations[0].Body["endpoint"])
-	assert.Equal(t, "token-held-by-the-server", fake.token)
-	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token"), "the state never holds the server's token")
-	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token_wo"))
+	assert.Equal(t, "token-in-the-configuration", mutations[0].Body["token"])
+	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token"))
 }
 
 func TestScimServiceProviderResource_UpdateWithAVersionBumpSendsTheNewToken(t *testing.T) {
@@ -578,30 +608,6 @@ func TestScimServiceProviderResource_UpdateFromPlainToWriteOnlySendsTheToken(t *
 	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token"), "the plain token leaves the state")
 }
 
-// An update that cannot read the server's token must not send anything: a
-// PUT without it would clear the token.
-func TestScimServiceProviderResource_UpdateWithoutAVersionBumpFailsBeforeAnyPutWhenTheReadFails(t *testing.T) {
-	fake, c := newScimFake(t)
-	fake.token = "token-held-by-the-server"
-	fake.failWith = &scimFailure{Status: http.StatusForbidden, Body: `{"error":"nope","code":"missing_permission"}`}
-	r := scimResource(t, c)
-	sch := scimSchema(t, r)
-
-	config := map[string]any{
-		"client_id": scimTestClientID, "endpoint": "https://scim.example.com/v2",
-		"token_wo": "token-in-the-configuration", "token_wo_version": "1",
-	}
-	plan := scimWriteOnlyState("1")
-	plan["endpoint"] = "https://scim.example.com/v3"
-	resp := scimUpdate(t, r, sch, scimWriteOnlyState("1"), plan, config)
-	require.True(t, resp.Diagnostics.HasError())
-	assert.Empty(t, fake.mutations(), "nothing may be sent")
-	for _, d := range resp.Diagnostics {
-		assert.NotContains(t, d.Summary()+d.Detail(), "token-held-by-the-server")
-		assert.NotContains(t, d.Summary()+d.Detail(), "token-in-the-configuration")
-	}
-}
-
 // With the plain attribute, an omitted token still clears the server's, as
 // it always did: the plan shows that change as the removal of `token`.
 func TestScimServiceProviderResource_UpdateWithoutAnyTokenClearsIt(t *testing.T) {
@@ -617,7 +623,7 @@ func TestScimServiceProviderResource_UpdateWithoutAnyTokenClearsIt(t *testing.T)
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 	mutations := fake.mutations()
 	require.Len(t, mutations, 1)
-	assert.NotContains(t, mutations[0].Body, "token")
+	assert.Equal(t, "", mutations[0].Body["token"], "an empty token removes the server's")
 	assert.Equal(t, "", fake.token)
 	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token"))
 }
@@ -634,148 +640,4 @@ func TestScimServiceProviderResource_ReadDoesNotStoreTheTokenInWriteOnlyMode(t *
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 	assert.Equal(t, types.StringNull(), scimStateString(t, resp.State, "token"))
 	assert.Equal(t, types.StringValue("1"), scimStateString(t, resp.State, "token_wo_version"))
-}
-
-// The keep-token path reads the token before an unrelated update. A read that
-// succeeds but is not this provider with a present token must not become a PUT
-// that clears the credential.
-func TestScimServiceProviderResource_UpdateWithoutAVersionBumpRefusesAnUnusableRead(t *testing.T) {
-	otherID := "99999999-9999-4999-8999-999999999999"
-	cases := []struct {
-		name string
-		body string
-	}{
-		{"an empty object", `{}`},
-		{"JSON null", `null`},
-		{"a missing token", fmt.Sprintf(`{"id":%q,"endpoint":"https://scim.example.com/v2"}`, scimTestProviderID)},
-		{"a null token", fmt.Sprintf(`{"id":%q,"token":null}`, scimTestProviderID)},
-		{"a token of the wrong type", fmt.Sprintf(`{"id":%q,"token":5}`, scimTestProviderID)},
-		{"a missing ID", `{"token":"other-token-value"}`},
-		{"a null ID", `{"id":null,"token":"other-token-value"}`},
-		{"another provider's ID", fmt.Sprintf(`{"id":%q,"token":"other-token-value"}`, otherID)},
-		{"a string", `"other-token-value"`},
-		{"a list", `[]`},
-		{"not JSON", `<html>other-token-value</html>`},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			fake, c := newScimFake(t)
-			fake.token = "token-held-by-the-server"
-			body := tc.body
-			fake.getBody = &body
-			r := scimResource(t, c)
-			sch := scimSchema(t, r)
-
-			plan := scimWriteOnlyState("1")
-			plan["endpoint"] = "https://scim.example.com/v3"
-			config := map[string]any{
-				"client_id": scimTestClientID, "endpoint": "https://scim.example.com/v3",
-				"token_wo": "token-in-the-configuration", "token_wo_version": "1",
-			}
-			resp := scimUpdate(t, r, sch, scimWriteOnlyState("1"), plan, config)
-			require.True(t, resp.Diagnostics.HasError())
-			assert.Empty(t, fake.mutations(), "nothing may be sent: a PUT would clear the token")
-			assert.Equal(t, "token-held-by-the-server", fake.token)
-			for _, d := range resp.Diagnostics {
-				text := d.Summary() + d.Detail()
-				assert.NotContains(t, text, "other-token-value")
-				assert.NotContains(t, text, "token-in-the-configuration")
-				assert.NotContains(t, text, "token-held-by-the-server")
-			}
-			assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "was not this SCIM service provider with its token")
-		})
-	}
-}
-
-// An explicit empty token is a valid answer (the provider has none), and the
-// provider ID may be written in either case.
-func TestScimServiceProviderResource_UpdateWithoutAVersionBumpAcceptsAPresentToken(t *testing.T) {
-	cases := []struct {
-		name      string
-		body      string
-		wantToken any
-	}{
-		{"an explicit empty token", fmt.Sprintf(`{"id":%q,"token":""}`, scimTestProviderID), nil},
-		{"a token", fmt.Sprintf(`{"id":%q,"token":"kept-token"}`, scimTestProviderID), "kept-token"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			fake, c := newScimFake(t)
-			body := tc.body
-			fake.getBody = &body
-			r := scimResource(t, c)
-			sch := scimSchema(t, r)
-
-			plan := scimWriteOnlyState("1")
-			plan["endpoint"] = "https://scim.example.com/v3"
-			config := map[string]any{
-				"client_id": scimTestClientID, "endpoint": "https://scim.example.com/v3",
-				"token_wo": "token-in-the-configuration", "token_wo_version": "1",
-			}
-			resp := scimUpdate(t, r, sch, scimWriteOnlyState("1"), plan, config)
-			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-			mutations := fake.mutations()
-			require.Len(t, mutations, 1)
-			assert.Equal(t, tc.wantToken, mutations[0].Body["token"])
-		})
-	}
-}
-
-const (
-	scimLetterProviderID      = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
-	scimUpperLetterProviderID = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
-)
-
-func scimLetterState(id string) map[string]any {
-	state := scimWriteOnlyState("1")
-	state["id"] = id
-	return state
-}
-
-// A read whose provider ID differs from the one in state only in case names
-// the same UUID (PostgreSQL answers with its own lower-case spelling). SQLite
-// stores the ID as case-sensitive text, so the PUT that sends the token back
-// addresses the row the read described, in the server's own spelling, never
-// the spelling in state; state then records the server's spelling. Another
-// provider's ID is refused before anything is sent (see
-// TestScimServiceProviderResource_UpdateWithoutAVersionBumpRefusesAnUnusableRead).
-func TestScimServiceProviderResource_KeepTokenAddressesTheServersProviderID(t *testing.T) {
-	cases := []struct {
-		name     string
-		stateID  string // the ID in state
-		answerID string // the ID in the read's answer: the row the server holds
-	}{
-		{"the same lower-case spelling", scimLetterProviderID, scimLetterProviderID},
-		{"the same upper-case spelling", scimUpperLetterProviderID, scimUpperLetterProviderID},
-		{"the answer in upper case, the state in lower case", scimLetterProviderID, scimUpperLetterProviderID},
-		{"the answer in lower case, the state in upper case", scimUpperLetterProviderID, scimLetterProviderID},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// The fake holds the row under the answer's spelling and, as
-			// SQLite does, finds it only by that exact spelling.
-			fake, c := newScimFake(t)
-			fake.providerID = tc.answerID
-			fake.token = "token-held-by-the-server"
-			body := fmt.Sprintf(`{"id":%q,"token":"token-held-by-the-server"}`, tc.answerID)
-			fake.getBody = &body
-			r := scimResource(t, c)
-			sch := scimSchema(t, r)
-
-			plan := scimLetterState(tc.stateID)
-			plan["endpoint"] = "https://scim.example.com/v3"
-			config := map[string]any{
-				"client_id": scimTestClientID, "endpoint": "https://scim.example.com/v3",
-				"token_wo": "token-in-the-configuration", "token_wo_version": "1",
-			}
-			resp := scimUpdate(t, r, sch, scimLetterState(tc.stateID), plan, config)
-
-			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-			mutations := fake.mutations()
-			require.Len(t, mutations, 1)
-			assert.Equal(t, "/api/scim/service-provider/"+tc.answerID, mutations[0].Path, "the PUT uses the spelling the server holds")
-			assert.Equal(t, "token-held-by-the-server", mutations[0].Body["token"])
-			assert.Equal(t, types.StringValue(tc.answerID), scimStateString(t, resp.State, "id"))
-		})
-	}
 }

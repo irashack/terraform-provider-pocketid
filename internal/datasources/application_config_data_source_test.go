@@ -103,7 +103,7 @@ func TestApplicationConfigDataSource_Configure(t *testing.T) {
 func readApplicationConfigDataSource(t *testing.T, vars []client.AppConfigVariable) map[string]tftypes.Value {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/application-configuration/all", r.URL.Path)
+		require.Equal(t, "/api/admin/application-configuration", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(vars)
 	}))

@@ -154,6 +154,6 @@ func TestGroupMembersResource_IDsInAnotherCaseAreTheSame(t *testing.T) {
 	r, sch := gmResource(t, c)
 	resp := gmCreate(t, r, sch, strings.ToUpper(group), []string{strings.ToUpper(lettered), gmUUID(102)})
 	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
-	assert.Equal(t, []string{"/api/user-groups/" + group + "/users"}, s.putPaths, "the PUT uses the server's spelling")
+	assert.Equal(t, []string{"/api/admin/user-groups/" + group + "/users"}, s.putPaths, "the PUT uses the server's spelling")
 	assert.Equal(t, []string{gmUUID(102), lettered}, s.memberSet())
 }

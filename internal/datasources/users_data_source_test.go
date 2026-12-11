@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -118,7 +119,7 @@ func TestUsersDataSource_Configure(t *testing.T) {
 	}
 }
 
-// paginatedUsersDataSourceServer serves GET /api/users honoring
+// paginatedUsersDataSourceServer serves GET /api/admin/users honoring
 // pagination[page] and pagination[limit], actually splitting users across
 // pages instead of returning everything on the first response. This is what
 // makes a "user on page 2" test meaningful: a server that ignores paging (as
@@ -130,7 +131,20 @@ func paginatedUsersDataSourceServer(t *testing.T, users []client.User) *client.C
 	const defaultLimit = 20
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/users", r.URL.Path)
+		if id, ok := strings.CutPrefix(r.URL.Path, "/api/admin/users/"); ok && r.Method == http.MethodGet {
+			// Pocket ID 3 lists users without their groups, so each listed
+			// user is then read in full.
+			for _, user := range users {
+				if user.ID == id {
+					w.Header().Set("Content-Type", "application/json")
+					require.NoError(t, json.NewEncoder(w).Encode(user))
+					return
+				}
+			}
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		require.Equal(t, "/api/admin/users", r.URL.Path)
 
 		page := 1
 		limit := defaultLimit

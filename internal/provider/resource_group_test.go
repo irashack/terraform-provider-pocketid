@@ -328,7 +328,7 @@ func TestAccResourceGroup_deletedOutsideTerraform(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:             config,
-				Check:              testAccDeleteOutsideTerraform(resourceName, "/api/user-groups"),
+				Check:              testAccDeleteOutsideTerraform(resourceName, "/api/admin/user-groups"),
 				ExpectNonEmptyPlan: true,
 			},
 			{
@@ -338,7 +338,7 @@ func TestAccResourceGroup_deletedOutsideTerraform(t *testing.T) {
 			},
 			{
 				Config: config,
-				Check:  testAccCheckExistsOnServer(resourceName, "/api/user-groups"),
+				Check:  testAccCheckExistsOnServer(resourceName, "/api/admin/user-groups"),
 			},
 		},
 	})

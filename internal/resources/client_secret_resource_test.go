@@ -65,7 +65,7 @@ func (f *clientSecretFake) serve(t *testing.T) *client.Client {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		missingClient := `{"error":"OIDC client not found","code":"not_found","details":{"resource":"OIDC client"}}`
+		missingClient := `{"error":"Client not found","code":"not_found","details":{"resource":"Client"}}`
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/version/current":
 			if f.version == "" {
@@ -74,21 +74,21 @@ func (f *clientSecretFake) serve(t *testing.T) *client.Client {
 				return
 			}
 			_, _ = fmt.Fprintf(w, `{"currentVersion":%q}`, f.version)
-		case "GET /api/oidc/clients/app":
+		case "GET /api/admin/clients/app":
 			if f.clientMissing {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = fmt.Fprint(w, missingClient)
 				return
 			}
 			_, _ = fmt.Fprintf(w, `{"id":"app","name":"app","callbackURLs":[],"isPublic":%t,"allowedUserGroups":[]}`, f.public)
-		case "GET /api/oidc/clients/app/secrets":
+		case "GET /api/admin/clients/app/secrets":
 			if f.clientMissing {
 				w.WriteHeader(http.StatusNotFound)
 				_, _ = fmt.Fprint(w, missingClient)
 				return
 			}
 			_, _ = fmt.Fprint(w, "["+strings.Join(f.listed, ",")+"]")
-		case "POST /api/oidc/clients/app/secrets":
+		case "POST /api/admin/clients/app/secrets":
 			f.posts++
 			body, _ := io.ReadAll(r.Body)
 			f.postedBody = string(body)
@@ -97,14 +97,14 @@ func (f *clientSecretFake) serve(t *testing.T) *client.Client {
 			}
 			w.WriteHeader(f.postStatus)
 			_, _ = fmt.Fprint(w, f.postBody)
-		case "DELETE /api/oidc/clients/app/secrets/" + clientSecretTestID:
+		case "DELETE /api/admin/clients/app/secrets/" + clientSecretTestID:
 			f.deletes++
 			if f.listAfterDel != nil {
 				f.listed = f.listAfterDel
 			}
 			w.WriteHeader(f.deleteStatus)
 		default:
-			if id, ok := strings.CutPrefix(r.URL.Path, "/api/oidc/clients/app/secrets/"); ok && r.Method == http.MethodDelete {
+			if id, ok := strings.CutPrefix(r.URL.Path, "/api/admin/clients/app/secrets/"); ok && r.Method == http.MethodDelete {
 				f.deletedIDs = append(f.deletedIDs, id)
 				kept := f.listed[:0]
 				for _, secret := range f.listed {

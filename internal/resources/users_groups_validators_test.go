@@ -88,7 +88,9 @@ func TestUsersGroupsSchemaValidators(t *testing.T) {
 
 	for _, s := range []schema.Schema{user.Schema, group.Schema} {
 		claims := s.Attributes["custom_claims"].(schema.MapAttribute).Validators
-		assert.False(t, usersGroupsMapErrors(t, claims, map[string]string{"department": "x", "Email": "y"}), "keys are compared case-sensitively")
+		assert.False(t, usersGroupsMapErrors(t, claims, map[string]string{"department": "x"}))
+		assert.True(t, usersGroupsMapErrors(t, claims, map[string]string{"Email": "y"}), "keys are compared ignoring case")
+		assert.True(t, usersGroupsMapErrors(t, claims, map[string]string{"SID": "y"}), "Pocket ID 3 reserves the protocol claims")
 		for _, reserved := range reservedClaimKeys {
 			assert.True(t, usersGroupsMapErrors(t, claims, map[string]string{reserved: "x"}), reserved)
 		}

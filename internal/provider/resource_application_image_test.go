@@ -194,7 +194,7 @@ func TestAccResourceApplicationImage_logo(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "sha256", testAccAppImageHash(second)),
 					testAccAppImageServed(client.ApplicationImageLogoDark, second),
-					testAccAppImageContentType("/api/application-images/logo?light=false&default=false", "image/png"),
+					testAccAppImageContentType("/api/application-assets/logo?light=false&default=false", "image/png"),
 				),
 			},
 			{
@@ -320,7 +320,7 @@ func TestAccAPI_applicationImageDefaults(t *testing.T) {
 	if _, err := c.GetApplicationImage(ctx, client.ApplicationImageLogoLight); !client.IsNotFound(err, client.ResourceImage) {
 		t.Fatalf("logo with default=false and none uploaded: want image_not_found, got %v", err)
 	}
-	status, err := testAccAPI("GET", "/api/application-images/logo", nil, nil)
+	status, err := testAccAPI("GET", "/api/application-assets/logo", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

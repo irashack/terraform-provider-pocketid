@@ -9,7 +9,7 @@ terraform {
   required_providers {
     pocketid = {
       source  = "irashack/pocketid"
-      version = "3.2.4"
+      version = "4.0.0"
     }
   }
 }
@@ -40,14 +40,14 @@ terraform {
   required_providers {
     pocketid = {
       source  = "registry.terraform.io/irashack/pocketid"
-      version = "3.2.4"
+      version = "4.0.0"
     }
   }
 }
 ```
 
 Download the exact version's archive, SHA256SUMS and SHA256SUMS.sig from
-[release v3.2.4](https://github.com/irashack/terraform-provider-pocketid/releases/tag/v3.2.4).
+[release v4.0.0](https://github.com/irashack/terraform-provider-pocketid/releases/tag/v4.0.0).
 Verify the signature with the release key,
 [release-signing-key.asc](release-signing-key.asc) (RSA 4096, fingerprint
 `FE9D 704B 2C1E 6675 46F0 EBB1 E031 C4DE 04D8 19D6`, valid until October 2029),
@@ -58,7 +58,7 @@ are unsigned and have only the digest.
 For example, for `darwin_arm64` (use `linux_amd64` or `linux_arm64` as appropriate):
 
 ```sh
-version=3.2.4
+version=4.0.0
 platform=darwin_arm64
 archive=terraform-provider-pocketid_${version}_${platform}.zip
 sums=terraform-provider-pocketid_${version}_SHA256SUMS
@@ -72,8 +72,8 @@ curl --fail --location --output release-signing-key.asc \
 gpg --show-keys --with-fingerprint release-signing-key.asc
 gpg --import release-signing-key.asc
 gpg --verify "$sums.sig" "$sums"
-# Set this to the literal SHA256SUMS digest from the v3.2.4 release notes:
-expected_manifest_sha256=c79f35b755f6098551cd9be16d5d63b6c507298d00075823cac03f03522436a3
+# Set this to the literal SHA256SUMS digest from the v4.0.0 release notes:
+expected_manifest_sha256=RECORDED_IN_V4_0_0_RELEASE_NOTES
 printf '%s  %s\n' "$expected_manifest_sha256" "$sums" | shasum -a 256 -c -
 awk -v file="$archive" '$2 == file { print }' "$sums" | shasum -a 256 -c -
 mirror="$HOME/.local/share/pocketid-provider-mirror"
@@ -107,6 +107,31 @@ tofu providers lock -fs-mirror="$mirror" \
 ```
 
 Keep the exact version and checksum pins; do not silently select a newer tag.
+
+## Upgrade from 3.2.x to 4.0.0 (Pocket ID 3)
+
+4.0.0 works only with Pocket ID 3, and 3.2.x only with Pocket ID 2, so the server
+and the provider change together (CHANGELOG.md, "4.0.0"):
+
+1. Before the upgrade, remove from `pocketid_application_config` the settings
+   Pocket ID 3 removed: `accent_color`, `disable_animations`,
+   `email_login_notification_mode`, `email_one_time_access_as_admin_enabled`,
+   `email_one_time_access_as_unauthenticated_enabled` and
+   `email_api_key_expiration_enabled`, and `description` from every
+   `pocketid_client`. Rename `auto_create_oidc_client_secret` to
+   `auto_create_client_secret`. With `email_verification` or
+   `email_login_codes` other than `"disabled"`, set `smtp_enabled = "true"`.
+   Keep these edits on a branch: 3.2.x does not know the new attributes.
+2. Upgrade Pocket ID to 3.0.0. On its first start it upgrades the database
+   (it downloads Pocket ID's upgrade tool, or uses the file you put next to it),
+   and the API key the provider uses keeps every scope.
+3. Switch the provider to `4.0.0` (verify and add the v4.0.0 archive to a
+   filesystem mirror first), run `tofu init -upgrade` (or
+   `terraform init -upgrade`), commit the lockfile and the configuration from
+   step 1, and require an empty refreshed plan. State written by 3.2.x loads as
+   it is.
+
+Between steps 2 and 3, 3.2.x cannot reach the server; run no plan in between.
 
 ## Upgrade from 3.2.3 to 3.2.4
 

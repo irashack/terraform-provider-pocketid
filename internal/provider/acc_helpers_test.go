@@ -67,3 +67,32 @@ func testAccServerAtLeast(t *testing.T, version string) bool {
 	}
 	return semver.Compare(running, "v"+version) >= 0
 }
+
+// testAccAllowTokenSignups lets the fixture create signup tokens: Pocket ID 3
+// refuses them while user signups are disabled, its default. The previous
+// setting is restored when the test ends.
+func testAccAllowTokenSignups(t *testing.T) {
+	t.Helper()
+	var config []struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	if status, err := testAccAPI("GET", "/api/admin/application-configuration", nil, &config); err != nil || status != http.StatusOK {
+		t.Fatalf("reading the application configuration: HTTP %d %v", status, err)
+	}
+	previous := ""
+	for _, item := range config {
+		if item.Key == "allowUserSignups" {
+			previous = item.Value
+		}
+	}
+	if previous == "" {
+		t.Fatal("the application configuration does not name allowUserSignups")
+	}
+	if status, err := testAccAPI("PATCH", "/api/admin/application-configuration", map[string]string{"allowUserSignups": "withToken"}, nil); err != nil || status != http.StatusOK {
+		t.Fatalf("allowing signups with a token: HTTP %d %v", status, err)
+	}
+	t.Cleanup(func() {
+		_, _ = testAccAPI("PATCH", "/api/admin/application-configuration", map[string]string{"allowUserSignups": previous}, nil)
+	})
+}

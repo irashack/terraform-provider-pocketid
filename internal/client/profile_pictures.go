@@ -17,7 +17,7 @@ const UserProfilePictureMaxBytes = maxUploadBytes
 const UserProfilePictureMaxPixels = 16_000_000
 
 // UploadUserProfilePicture replaces a user's profile picture with file, through
-// PUT /api/users/{id}/profile-picture. Pocket ID decodes the image itself
+// PUT /api/admin/users/{id}/profile-picture. Pocket ID decodes the image itself
 // (whatever the file name or media type say), scales and crops it to a
 // 300-by-300 PNG and stores that, so what it serves afterwards is not the file
 // that was sent. A user that does not exist is an error satisfying
@@ -29,12 +29,12 @@ func (c *Client) UploadUserProfilePicture(ctx context.Context, userID string, fi
 		return err
 	}
 	file.FieldName = "file"
-	_, err = c.upload(ctx, "PUT", "/api/users/"+id+"/profile-picture", file, UserProfilePictureMaxBytes)
+	_, err = c.upload(ctx, "PUT", "/api/admin/users/"+id+"/profile-picture", file, UserProfilePictureMaxBytes)
 	return err
 }
 
 // ResetUserProfilePicture removes a user's custom profile picture, through
-// DELETE /api/users/{id}/profile-picture, so the default is served again. It
+// DELETE /api/admin/users/{id}/profile-picture, so the default is served again. It
 // succeeds when the user has no custom picture. A user that does not exist is an
 // error satisfying IsUserNotFound.
 func (c *Client) ResetUserProfilePicture(ctx context.Context, userID string) error {
@@ -42,7 +42,7 @@ func (c *Client) ResetUserProfilePicture(ctx context.Context, userID string) err
 	if err != nil {
 		return err
 	}
-	_, err = c.doRequest(ctx, "DELETE", "/api/users/"+id+"/profile-picture", nil)
+	_, err = c.doRequest(ctx, "DELETE", "/api/admin/users/"+id+"/profile-picture", nil)
 	return err
 }
 

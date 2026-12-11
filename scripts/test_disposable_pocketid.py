@@ -87,13 +87,13 @@ class HostReachTest(unittest.TestCase):
         self.assertEqual(bind, "127.0.0.1")
 
     def test_run_command_carries_the_host_name_only_on_linux(self):
-        linux = fixture.docker_run_command("name", "/tmp/env", "2.14.0", "linux")
-        darwin = fixture.docker_run_command("name", "/tmp/env", "2.14.0", "darwin")
+        linux = fixture.docker_run_command("name", "/tmp/env", "3.0.0", "linux")
+        darwin = fixture.docker_run_command("name", "/tmp/env", "3.0.0", "darwin")
         pair = ["--add-host", "host.docker.internal:host-gateway"]
         self.assertEqual(linux[linux.index("--add-host"):linux.index("--add-host") + 2], pair)
         self.assertNotIn("--add-host", darwin)
         for command in (linux, darwin):
-            self.assertEqual(command[-1], "ghcr.io/pocket-id/pocket-id:v2.14.0")
+            self.assertEqual(command[-1], "ghcr.io/pocket-id/pocket-id:v3.0.0")
             self.assertIn("127.0.0.1::1411", command)  # still published on loopback only
 
 
@@ -130,6 +130,39 @@ class StatusLinesTest(unittest.TestCase):
         self.assertEqual(fixture.status_lines(text),
                          ["Fixture: --- FAIL: TestA (after other output on its line)", "FAIL", "FAIL\tpkg\t0.1s",
                           "Fixture: reported at a_test.go:12 Step 2/3 error"])
+
+
+class SeedingTests(unittest.TestCase):
+    def test_api_key_gets_every_scope_where_the_schema_stores_scopes(self):
+        import json
+        import sqlite3
+        for with_scopes in (True, False):
+            db = sqlite3.connect(":memory:")
+            db.execute("CREATE TABLE api_keys (id, key, user_id, name, created_at, expires_at" +
+                       (", scopes BLOB DEFAULT '[]'" if with_scopes else "") + ")")
+            fixture.insert_api_key(db, "uid", "token")
+            row = db.execute("SELECT * FROM api_keys").fetchone()
+            self.assertEqual(row[2], "uid")
+            self.assertNotEqual(row[1], "token", "only the hash is stored")
+            if with_scopes:
+                scopes = json.loads(bytes(row[6]))
+                self.assertIn("config:write", scopes)
+                self.assertIn("clients:write", scopes)
+
+    def test_data_archive_is_owned_by_the_image_user(self):
+        import io
+        import tarfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "pocket-id.db"), "wb") as f:
+                f.write(b"db")
+            os.mkdir(os.path.join(tmp, "uploads"))
+            archive = tarfile.open(fileobj=io.BytesIO(fixture.data_archive(tmp)))
+            members = {m.name: m for m in archive.getmembers()}
+            self.assertEqual(set(members), {"pocket-id.db", "uploads"})
+            for member in members.values():
+                self.assertEqual((member.uid, member.gid), (65532, 65532))
+            self.assertEqual(archive.extractfile("pocket-id.db").read(), b"db")
+
 
 if __name__ == "__main__":
     unittest.main()

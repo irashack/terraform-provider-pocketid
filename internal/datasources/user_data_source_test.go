@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -169,13 +170,26 @@ func userDataSourceSchema(t *testing.T, ds datasource.DataSource) schema.Schema 
 	return resp.Schema
 }
 
-// usersListServer serves GET /api/users with a fixed list, for exercising the
+// usersListServer serves GET /api/admin/users with a fixed list, for exercising the
 // username/email lookup paths that list-and-filter client-side.
 func usersListServer(t *testing.T, users []client.User) *client.Client {
 	t.Helper()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/users" {
+		if id, ok := strings.CutPrefix(r.URL.Path, "/api/admin/users/"); ok && r.Method == http.MethodGet {
+			// Pocket ID 3 lists users without their groups, so each listed
+			// user is then read in full.
+			for _, user := range users {
+				if user.ID == id {
+					w.Header().Set("Content-Type", "application/json")
+					require.NoError(t, json.NewEncoder(w).Encode(user))
+					return
+				}
+			}
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/admin/users" {
 			w.Header().Set("Content-Type", "application/json")
 			// Well-formed pagination metadata for a single-page result:
 			// ListAllUsers treats a nonempty page with no valid totalPages

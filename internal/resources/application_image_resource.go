@@ -99,7 +99,7 @@ func (r *applicationImageResource) Schema(_ context.Context, _ resource.SchemaRe
 			"holds a different image than the one this resource uploaded (it was replaced or removed outside Terraform). " +
 			"Each read adds a random `nocache` query parameter and asks caches to revalidate (`Cache-Control: no-cache`), so a " +
 			"cache in front of Pocket ID that keys on the whole URL or honors that header never answers it; if your cache does " +
-			"neither, exclude `/api/application-images/` from caching, or the provider may compare against an older image and " +
+			"neither, exclude `/api/application-assets/` from caching, or the provider may compare against an older image and " +
 			"upload yours again.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
